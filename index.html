@@ -88,6 +88,11 @@ a{color:var(--navy)}
 .mx sup,.legend sup{font-size:9px;font-weight:400;color:var(--sub)}
 .pick tr[data-act]{cursor:pointer}
 .ed{font-size:12px;color:var(--navy);margin-left:10px;text-decoration:underline}
+.ref{margin-top:8px;padding:8px 10px;background:var(--nb);border-radius:8px;font-size:13.5px}
+.ref .rt{font-size:12px;font-weight:700;color:var(--sub);margin-bottom:2px}
+.ref small{color:var(--sub);font-size:12.5px}
+.dtag{font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;background:#fff;border:1px solid var(--line);color:var(--sub);white-space:nowrap}
+.d-main{color:var(--g);border-color:var(--g)}.d-seen{color:var(--b);border-color:var(--b)}.d-out{color:var(--a);border-color:var(--a)}
 .s-key{color:var(--g)}.s-sup{color:var(--b)}.s-weak{color:var(--a)}.s-con{color:var(--r)}
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:40;overflow:auto;padding:24px 12px}
 .dbox{background:#fff;border-radius:12px;padding:18px;width:100%;max-width:700px}
@@ -116,14 +121,14 @@ summary{cursor:pointer;padding:4px 0}
 <div id="toast"></div>
 <script>
 'use strict';
-const APP_VER='0.3.0';
+const APP_VER='0.4.0';
 
 /* ===== 基準データ(標準) =====
    観察項目の構成は遠藤2026(出典22)の観察要素に合わせる:
    ⅰ時期 / ⅱ調整技法(切り離し・整形・その他) / ⅲ器種・器形 / ⅳ胎土(含有物・焼成と色調・精緻さ) */
 const TSUKI=['坏','高台付坏','椀','皿','盤','双耳坏','コップ形坏'];
 const KB_DEFAULT={
- version:'2026-12-03b',
+ version:'2026-12-04a',
  kilns:[
   {id:'niihari',name:'新治',prov:'常陸',from:675,to:900,status:'整備',period:'7世紀第4四半期〜9世紀第3四半期(第4四半期の段階設定もある)',src:[22,23]},
   {id:'sanwa',name:'三和',prov:'下総',from:725,to:925,status:'整備',period:'9世紀第1〜第4四半期が確実。8世紀代の操業の可能性が指摘されている',src:[22,23]},
@@ -255,6 +260,59 @@ const KB_DEFAULT={
   {f:'soji',v:'細砂が多くざらつく',k:['kaneko'],w:'sup',note:'細かい砂粒を多く含みややざらつく素地の報告がある',src:[1]},
   {f:'soji',v:'粗い',k:['hiki'],w:'sup',note:'粗い素地は南比企に似るとされる。白色針状物質の有無と併せて判断する',src:[1]}
  ],
+ /* 出土地域の区分。流通域(参考表示)の照合に使う */
+ regions:[
+  {id:'h_n',name:'常陸北部(多珂・久慈・那賀郡)'},{id:'h_c',name:'常陸中部(茨城郡)'},{id:'h_w',name:'常陸西部(新治・真壁郡)'},
+  {id:'h_s',name:'常陸南部(筑波・河内・信太郡)'},{id:'h_e',name:'常陸東部(行方・鹿島郡)'},
+  {id:'s_n',name:'下総北部(結城・猿島・豊田・岡田・相馬郡)'},{id:'s_s',name:'下総南部(葛飾郡以南)'},
+  {id:'shimotsuke',name:'下野'},{id:'kozuke',name:'上野'},{id:'m_n',name:'武蔵北部'},{id:'m_s',name:'武蔵南部'},
+  {id:'sagami',name:'相模'},{id:'kazusa',name:'上総・安房'},{id:'other',name:'その他'}
+ ],
+ /* 時期別の流通域(参考表示用。採点には使わない)。level: main=主要流通域 / seen=流通が確認されている / end=流通域の解体 */
+ dist:[
+  {k:'niihari',from:675,to:700,level:'main',regions:['h_n','h_c','h_w','h_s','h_e'],note:'操業開始期から常陸国全体に流通',src:[22]},
+  {k:'niihari',from:700,to:725,level:'main',regions:['h_n','h_c','h_w','h_s','h_e','s_n'],note:'常陸国全域から下総国北部にかけて多量に流通',src:[23]},
+  {k:'niihari',from:725,to:825,level:'main',regions:['h_c','h_w','h_s','h_e','s_n','s_s'],note:'常陸北部への供給が減り、下総国へ主要流通域を広げる。下総国猿島郡の東の門西の門城跡では8世紀の供膳具の大半を占める',src:[23,22]},
+  {k:'niihari',from:825,to:875,level:'main',regions:['h_s'],note:'下総での土師器生産の拡大により、主要流通域は常陸国南部中心へ縮小',src:[23]},
+  {k:'niihari',from:875,to:925,level:'end',regions:[],note:'須恵器供膳具が大きく減り、主要流通域は解体する',src:[23]},
+  {k:'niihari',from:675,to:900,level:'seen',regions:['shimotsuke','m_n'],note:'下野のほか、武蔵(埼玉県東部など)にも及ぶ',src:[12,1]},
+  {k:'konoha',from:700,to:725,level:'main',regions:['h_n'],note:'那賀郡で新治産の不足分を補う',src:[23]},
+  {k:'konoha',from:725,to:875,level:'main',regions:['h_n'],note:'8世紀第2四半期に流通量と範囲を広げ、常陸国北部の需要を担う',src:[23]},
+  {k:'konoha',from:750,to:875,level:'main',regions:['h_e'],note:'8世紀第3四半期から行方郡にも流通する',src:[23]},
+  {k:'konoha',from:875,to:925,level:'end',regions:[],note:'須恵器供膳具が大きく減り、主要流通域は解体する',src:[23]},
+  {k:'horinouchi',from:750,to:800,level:'main',regions:['h_w'],note:'新治郡西部を中心とする狭域流通',src:[23]},
+  {k:'horinouchi',from:800,to:875,level:'main',regions:['h_w','s_n'],note:'9世紀第1四半期に生産・流通量が拡大し、下総北部(下り松・油内遺跡)で量が増える。その後も狭域流通を続ける',src:[23]},
+  {k:'horinouchi',from:725,to:875,level:'seen',regions:['shimotsuke'],note:'常陸・下野・下総の国境周辺に流通',src:[22]},
+  {k:'sanwa',from:725,to:800,level:'seen',regions:['s_n'],note:'東の門西の門城跡の8世紀中葉〜後葉に三和C類があり、8世紀代の三和窯の可能性が考えられている',src:[22]},
+  {k:'sanwa',from:800,to:825,level:'main',regions:['s_n'],note:'製品が認められ、このころから定量的生産に入る',src:[23,22]},
+  {k:'sanwa',from:825,to:925,level:'main',regions:['s_n'],note:'狭域流通を続け、9世紀第3四半期に生産が活発化。東の門西の門城跡では9世紀中葉から供膳具の大半を占める',src:[23,22]},
+  {k:'sanwa',from:800,to:925,level:'seen',regions:['h_n','h_c','h_w','h_s','h_e','s_s','shimotsuke','m_n','m_s'],note:'下総のほか、常陸・下野・武蔵など広域に流通が確認されている',src:[22]},
+  {k:'okada',from:700,to:800,level:'seen',regions:['s_n'],note:'東の門西の門城跡で8世紀に一部出土。上谷田遺跡・塚前貝塚で存在が示唆されている',src:[22]},
+  {k:'mashiko',from:700,to:900,level:'seen',regions:['s_n'],note:'東の門西の門城跡で8世紀と9世紀中葉以降に一部出土',src:[22]},
+  {k:'mikamo',from:700,to:900,level:'seen',regions:['s_n'],note:'東の門西の門城跡で8世紀と9世紀中葉以降に一部出土',src:[22]},
+  {k:'hiki',from:500,to:950,level:'seen',regions:['m_n','m_s','kozuke','s_s','sagami'],note:'埼玉・東京のほか、群馬南部、千葉北部、相模東部に流通',src:[5]},
+  {k:'hiki',from:675,to:800,level:'seen',regions:['s_n'],note:'東の門西の門城跡で7世紀末〜8世紀に出土',src:[22]},
+  {k:'tama',from:750,to:1000,level:'seen',regions:['m_s','sagami'],note:'武蔵南部と相模に供給',src:[5]},
+  {k:'sueno',from:690,to:1000,level:'seen',regions:['m_n'],note:'埼玉県東部にも届くが少量',src:[1,2]}
+ ],
+ /* 窯ごとの段階(参考表示用) */
+ phases:[
+  {k:'niihari',name:'栗山段階',from:675,to:700,note:'',src:[22]},
+  {k:'niihari',name:'一丁田段階',from:700,to:725,note:'',src:[22]},
+  {k:'niihari',name:'X2段階',from:715,to:740,note:'8世紀第1四半期後葉〜第2四半期前半',src:[22]},
+  {k:'niihari',name:'東城寺寄居前A段階',from:735,to:760,note:'8世紀第2四半期中葉〜第3四半期前葉。体部下端の手持ちヘラケズリが定着する',src:[22]},
+  {k:'niihari',name:'東城寺段階',from:750,to:775,note:'',src:[22]},
+  {k:'niihari',name:'東城寺桑木段階',from:775,to:805,note:'8世紀第4四半期〜9世紀初頭',src:[22]},
+  {k:'niihari',name:'小高村内段階',from:800,to:825,note:'回転糸切りが出現する',src:[22]},
+  {k:'niihari',name:'東城寺寄居前B段階',from:825,to:850,note:'回転糸切りがわずかながら一定数見られる。手持ちヘラケズリは一方向',src:[22]},
+  {k:'niihari',name:'小野1号窯段階',from:850,to:875,note:'',src:[22]},
+  {k:'niihari',name:'9世紀第4四半期の段階',from:875,to:900,note:'報告本文では「X2段階」と表記',src:[22]},
+  {k:'sanwa',name:'古屋東段階',from:800,to:835,note:'9世紀前葉',src:[22,23]},
+  {k:'sanwa',name:'浜ノ台段階',from:835,to:865,note:'9世紀中葉',src:[22,23]},
+  {k:'sanwa',name:'江口長沖・堀崎段階',from:865,to:925,note:'9世紀後葉。一部に回転糸切りが見られ、未還元焼成のものが増える',src:[22,23]},
+  {k:'horinouchi',name:'花見堂Ⅰ期',from:735,to:765,note:'8世紀中葉。底部回転ヘラケズリ',src:[22]},
+  {k:'horinouchi',name:'花見堂Ⅱ期',from:790,to:865,note:'8世紀末〜9世紀中葉。手持ちヘラケズリ',src:[22]}
+ ],
  sources:[
   {no:1,t:'「向原遺跡38号住居跡出土土器をめぐって」(全国遺跡報告総覧 article 3926)',u:'https://sitereports.nabunken.go.jp/ja/article/3926/pdf_page'},
   {no:2,t:'春日部市郷土資料館「須恵器生産地別の特徴」2017',u:'https://schit.net/kasukabe/center/blogs/blog_entries/view/220/b1ea8eaa802a4419629ccf9d021ecc1e?frame_id=1412'},
@@ -262,6 +320,7 @@ const KB_DEFAULT={
   {no:5,t:'神奈川県 考古学講座資料「古代相模の須恵器と流通」',u:'https://www.pref.kanagawa.jp/documents/8040/r4kouza5.pdf'},
   {no:6,t:'入間市「いるま・こども郷土資料 No.41 東金子窯跡群」',u:'https://www.city.iruma.saitama.jp/material/files/group/87/sin41-45.pdf'},
   {no:9,t:'『日本歴史地名大系』「末野窯跡群」(コトバンク)',u:'https://kotobank.jp/word/%E6%9C%AB%E9%87%8E%E7%AA%AF%E8%B7%A1%E7%BE%A4-3038716'},
+  {no:12,t:'土浦市「土浦の考古学 No.16 土浦の須恵器生産」2018',u:'https://www.city.tsuchiura.lg.jp/data/doc/1549414155_doc_45_0.pdf'},
   {no:14,t:'桜岡正信「月夜野型羽釜の生産と流通」(全国遺跡報告総覧 article 20156)',u:'https://sitereports.nabunken.go.jp/en/article/20156/pdf_page'},
   {no:22,t:'遠藤知成 2026「第5章 総括 第3〜5節」『東の門西の門城跡(第7次)』古河市埋蔵文化財調査報告書第35集、pp.293–315',u:''},
   {no:23,t:'赤井博之・佐々木義則 2006「茨城県における須恵器の流通 供膳器を中心とした須恵器の肉眼観察による産地同定と今後の課題」『婆良岐考古』第28号、pp.93–',u:''}
@@ -342,7 +401,7 @@ function nextLooks(rec,res){
 }
 
 /* ===== 画面 ===== */
-function newRec(){return{id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),site:'',area:'',feature:'',no:'',form:'',part:'',period:'',d1:'',d2:'',h:'',color:'',obs:{},final:'',conf:'',by:localStorage.getItem('sue_by')||'',memo:'',photos:[],created:new Date().toISOString(),updated:''};}
+function newRec(){return{id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),site:'',region:'',gun:'',usedDist:false,area:'',feature:'',no:'',form:'',part:'',period:'',d1:'',d2:'',h:'',color:'',obs:{},final:'',conf:'',by:localStorage.getItem('sue_by')||'',memo:'',photos:[],created:new Date().toISOString(),updated:''};}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2200);}
 function go(tab){S.tab=tab;render();window.scrollTo(0,0);}
 function render(){
@@ -380,7 +439,7 @@ function vEdit(){
  const finals=KB.kilns.map(k=>[k.id,k.prov+' '+k.name]).concat([['outside','関東外(湖西・猿投など)'],['other','その他(備考に記入)'],['unknown','不明']]);
  return `<div class="cols"><div>
  <div class="card"><h2>資料情報</h2><div class="grid">
-  ${inp('site','遺跡名')}${inp('area','調査次・地点')}${inp('feature','遺構')}${inp('no','遺物番号')}
+  ${inp('site','遺跡名')}${sel('region','出土地域',regs().map(x=>[x.id,x.name]))}${inp('gun','郡(任意)')}${inp('area','調査次・地点')}${inp('feature','遺構')}${inp('no','遺物番号')}
   ${sel('form','器種',FORMS.map(f=>[f,f]))}${inp('part','部位・残存')}
   ${sel('period','推定時期',PERIODS.map(p=>[p.id,p.label]))}
   ${inp('d1','口径(cm)','inputmode="decimal"')}${inp('d2','底径(cm)','inputmode="decimal"')}${inp('h','器高(cm)','inputmode="decimal"')}${inp('color','色調(自由記述)')}
@@ -391,6 +450,7 @@ function vEdit(){
  <div class="card"><h2>候補産地</h2><div id="cands"></div></div>
  <div class="card"><h2>最終判定</h2><div class="grid">${sel('final','産地',finals)}${sel('conf','確度',CONF.map(c=>[c,c]))}${inp('by','判定者')}</div>
   <label class="f">備考・判定理由<textarea data-k="memo" rows="3">${esc(r.memo)}</textarea></label>
+  <div class="chk" style="margin-bottom:12px"><label><input type="checkbox" data-kc="usedDist" ${r.usedDist?'checked':''}> 最終判定の根拠に、年代・流通域を使った</label></div>
   <div class="row"><button class="btn" data-act="save">保存</button><button class="btn sub" data-act="back">一覧へ</button><span class="sp"></span><button class="btn dan" data-act="del">削除</button></div></div>
  </div></div></div>`;
 }
@@ -404,10 +464,11 @@ function drawCands(){
  const nl=nextLooks(r,res);
  const un=KB.kilns.filter(k=>k.status==='未整備').map(k=>k.name), part=KB.kilns.filter(k=>k.status==='一部').map(k=>k.name);
  el.innerHTML=(any?shown.map(x=>`<div class="kc"><div class="t"><b>${esc(x.kiln.name)}</b><small class="note">${esc(x.kiln.prov)}</small><span class="tag c-${x.cls}">${CL[x.cls]}</span>${x.kiln.status==='一部'?'<small class="note">基準一部のみ</small>':''}</div>
-  <ul>${x.hits.map(h=>`<li class="w-${h.w}"><b>${WL[h.w]}</b> ${esc(h.text)} ${srcTag(h.src)}<br><small>${esc(h.note)}${h.cond?' ※'+esc(h.cond):''}</small></li>`).join('')}</ul></div>`).join('')
+  <ul>${x.hits.map(h=>`<li class="w-${h.w}"><b>${WL[h.w]}</b> ${esc(h.text)} ${srcTag(h.src)}<br><small>${esc(h.note)}${h.cond?' ※'+esc(h.cond):''}</small></li>`).join('')}</ul>${refBlock(x.kiln,r)}</div>`).join('')
   :'<div class="info">観察項目を選ぶと、候補産地と根拠がここに出ます。</div>')
  +(nl.length?`<div class="info"><b>次に見ると絞れる項目</b><br>${nl.slice(0,5).map(n=>esc(n.f.name)+'('+esc(n.kilns.join('・'))+')').join('、')}</div>`:'')
- +`<div class="warn">候補は出典で確認できた指標だけで出しています。${un.length?esc(un.join('・'))+'と関東外の産地は基準が未整備で、候補に出ません。':''}${part.length?esc(part.join('・'))+'は指標が一部しかありません。':''}出土地は採点に使っていません。</div>`;
+ +`<div class="warn">候補は出典で確認できた指標だけで出しています。${un.length?esc(un.join('・'))+'と関東外の産地は基準が未整備で、候補に出ません。':''}${part.length?esc(part.join('・'))+'は指標が一部しかありません。':''}有力・候補の判定は胎土・技法・器形だけで行い、流通域は参考表示です。</div>`
+ +(()=>{const mh=mainHere(r);return r.period&&r.region?`<div class="info"><b>この時期にこの地域を主要流通域とする産地(参考)</b><br>${mh.length?esc(mh.map(k=>k.name).join('、')):'該当するデータがありません'}</div>`:'<div class="info">推定時期と出土地域を入れると、年代・流通域との整合を参考表示します。</div>';})();
 }
 
 /* ===== 基準データの表示と編集 ===== */
@@ -438,6 +499,7 @@ function vKB(){
  ${ks.map(k=>`<tr data-act="kbkiln" data-id="${k.id}"><td>${esc(k.prov)}</td><td><b>${esc(k.name)}</b></td><td>${esc(k.period)}</td><td>${k.from!=null?k.from+'〜'+k.to+'年':'なし'}</td><td>${esc(k.status)}</td><td>${KB.rules.filter(r=>r.k.includes(k.id)).length}</td></tr>`).join('')}</table></div></div>
  <div class="card"><h2>出典</h2><div class="note">行を押すと編集できます。</div><div class="tw"><table class="pick">${KB.sources.map(s=>`<tr data-act="kbsrc" data-no="${s.no}"><td>[${s.no}]</td><td>${esc(s.t)}${s.u?` <a href="${esc(s.u)}" target="_blank" rel="noopener">開く</a>`:''}</td></tr>`).join('')}</table></div>
  <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbsrc" data-no="">+ 出典を追加</button></div></div>
+ ${vKBref()}
  <div class="card"><details><summary><b>判定ルールを文章で見る(${KB.rules.reduce((n,r)=>n+r.k.length,0)}件)</b></summary><div class="tw"><table class="pick"><tr><th>観察項目</th><th>所見</th><th>産地</th><th>評価</th><th>年代条件</th><th>根拠</th></tr>
  ${KB.rules.flatMap(r=>r.k.map(k=>`<tr data-act="kbcell" data-f="${r.f}" data-v="${esc(r.v)}" data-k="${k}"><td>${esc(allFeats().find(f=>f.id===r.f)?.name)}</td><td>${esc(r.v)}</td><td>${esc(kiln(k)?.name)}</td><td class="s-${r.w}">${SYM[r.w]} ${WL[r.w]}</td><td>${r.from!=null?r.from+'〜'+r.to+'年':''}</td><td>${esc(r.note)} ${srcTag(r.src)}</td></tr>`)).join('')}</table></div></details></div>`;
 }
@@ -446,7 +508,7 @@ const dIn=(k,l,v,x='')=>`<label class="f">${l}<input data-dk="${k}" value="${esc
 function drawDlg(){
  const el=$('#dlg');if(!D){el.style.display='none';el.innerHTML='';return;}
  el.style.display='flex';
- el.innerHTML=`<div class="dbox">${({cell:dCell,kiln:dKiln,feat:dFeat,src:dSrc})[D.type]()}
+ el.innerHTML=`<div class="dbox">${({cell:dCell,kiln:dKiln,feat:dFeat,src:dSrc,dist:dDist,phase:dPhase})[D.type]()}
  <div class="row" style="margin-top:14px"><button class="btn" data-act="dsave">保存</button><button class="btn sub" data-act="dcancel">やめる</button><span class="sp"></span>${D.canDel?'<button class="btn dan" data-act="ddel">削除</button>':''}</div></div>`;
 }
 function dCell(){
@@ -526,12 +588,90 @@ async function kbAct(act,t){
   return true;}
  if(act==='ddel'){
   if(D.type==='kiln'){const n=KB.rules.filter(r=>r.k.includes(D.id)).length;if(!confirm(`「${D.name}」と、この産地のルール${n}件を削除しますか?`))return true;
-   kbMut();KB.kilns=KB.kilns.filter(k=>k.id!==D.id);KB.rules=KB.rules.filter(r=>r.k[0]!==D.id);await kbCommit('産地を削除しました');}
+   kbMut();KB.kilns=KB.kilns.filter(k=>k.id!==D.id);KB.rules=KB.rules.filter(r=>r.k[0]!==D.id);KB.dist=(KB.dist||[]).filter(d=>d.k!==D.id);KB.phases=(KB.phases||[]).filter(d=>d.k!==D.id);await kbCommit('産地を削除しました');}
   else if(D.type==='feat'){const n=KB.rules.filter(r=>r.f===D.id).reduce((a,r)=>a+r.k.length,0);if(!confirm(`観察項目「${D.name}」と、そのルール${n}件を削除しますか?`))return true;
    kbMut();KB.features=KB.features.filter(f=>f.id!==D.id);KB.rules=KB.rules.filter(r=>r.f!==D.id);await kbCommit('観察項目を削除しました');}
   else if(D.type==='src'){if(!confirm(`出典[${D.no}]を削除しますか?`))return true;
    kbMut();KB.sources=KB.sources.filter(s=>s.no!==D.no);KB.rules.forEach(r=>r.src=(r.src||[]).filter(n=>n!==D.no));KB.kilns.forEach(k=>k.src=(k.src||[]).filter(n=>n!==D.no));await kbCommit('出典を削除しました');}
   return true;}
+ return false;
+}
+/* ===== 年代・流通域(参考表示。採点には使わない) ===== */
+const DL={main:'主要流通域',seen:'流通が確認されている地域',end:'流通域の解体'};
+const regs=()=>KB.regions||[];
+const regName=id=>regs().find(x=>x.id===id)?.name||id;
+const yrs=o=>o.from+'〜'+o.to+'年';
+function distEval(kid,rec){
+ const all=(KB.dist||[]).filter(d=>d.k===kid);
+ if(!all.length)return{s:'nodata',es:[]};
+ const p=period(rec.period), es=p?all.filter(d=>overlap(p.from,p.to,d.from,d.to)):all;
+ if(!es.length)return{s:'noperiod',es:[]};
+ if(!rec.region)return{s:'noregion',es};
+ const m=es.filter(d=>d.regions.includes(rec.region));
+ if(m.some(d=>d.level==='main'))return{s:'main',es:m.filter(d=>d.level==='main')};
+ if(m.length)return{s:'seen',es:m};
+ if(es.some(d=>d.level==='main'))return{s:'out',es};
+ if(es.some(d=>d.level==='end'))return{s:'end',es};
+ return{s:'unseen',es};
+}
+const DS={main:'主要流通域内',seen:'流通が確認されている地域',out:'主要流通域の外(搬入の可能性は残る)',noperiod:'この時期の流通域データなし',nodata:'流通域データなし',noregion:'出土地域が未入力',end:'主要流通域の解体期',unseen:'この地域での流通は手元のデータでは未確認'};
+function refBlock(k,rec){
+ const p=period(rec.period);
+ const ph=(KB.phases||[]).filter(x=>x.k===k.id&&(!p||overlap(p.from,p.to,x.from,x.to)));
+ const d=distEval(k.id,rec);
+ const lines=[];
+ if(p&&ph.length)lines.push('<b>段階</b> '+ph.map(x=>esc(x.name)+(x.note?'('+esc(x.note)+')':'')+' '+srcTag(x.src)).join('、'));
+ let t=`<b>流通域</b> <span class="dtag d-${d.s}">${DS[d.s]}</span>`;
+ if(d.es.length)t+='<br>'+d.es.map(e=>`<small>${yrs(e)} ${DL[e.level]}${e.regions.length?':'+esc(e.regions.map(regName).join('、')):''}。${esc(e.note)} ${srcTag(e.src)}</small>`).join('<br>');
+ lines.push(t);
+ return `<div class="ref"><div class="rt">年代・流通域(参考)</div>${lines.join('<br>')}</div>`;
+}
+function distSummary(kid,rec){return kiln(kid)?DS[distEval(kid,rec).s]:'';}
+/* この時期・地域を主要流通域とする産地 */
+function mainHere(rec){const p=period(rec.period);if(!p||!rec.region)return[];
+ return KB.kilns.filter(k=>(KB.dist||[]).some(d=>d.k===k.id&&d.level==='main'&&d.regions.includes(rec.region)&&overlap(p.from,p.to,d.from,d.to)));}
+
+function vKBref(){
+ const kn=id=>esc(kiln(id)?.name||id);
+ return `<div class="card"><h2>時期別の流通域(参考表示用)</h2><div class="note">候補の下に参考として表示します。有力・候補の判定には使いません。行を押すと編集できます。</div>
+ <div class="tw"><table class="pick"><tr><th>産地</th><th>年代</th><th>区分</th><th>地域</th><th>内容</th></tr>
+ ${(KB.dist||[]).map((d,i)=>`<tr data-act="kbdist" data-i="${i}"><td><b>${kn(d.k)}</b></td><td style="white-space:nowrap">${yrs(d)}</td><td>${DL[d.level]}</td><td>${esc(d.regions.map(regName).join('、'))}</td><td>${esc(d.note)} ${srcTag(d.src)}</td></tr>`).join('')}</table></div>
+ <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbdist" data-i="">+ 流通域を追加</button></div></div>
+ <div class="card"><h2>窯ごとの段階(参考表示用)</h2><div class="note">推定時期に当たる段階を候補の下に表示します。行を押すと編集できます。</div>
+ <div class="tw"><table class="pick"><tr><th>産地</th><th>段階</th><th>年代</th><th>内容</th></tr>
+ ${(KB.phases||[]).map((d,i)=>`<tr data-act="kbphase" data-i="${i}"><td><b>${kn(d.k)}</b></td><td>${esc(d.name)}</td><td style="white-space:nowrap">${yrs(d)}</td><td>${esc(d.note)} ${srcTag(d.src)}</td></tr>`).join('')}</table></div>
+ <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbphase" data-i="">+ 段階を追加</button></div></div>`;
+}
+const kSel=v=>`<label class="f">産地<select data-dk="k">${KB.kilns.map(k=>`<option value="${k.id}" ${v===k.id?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label>`;
+function dDist(){
+ return `<h2>${D.isNew?'流通域を追加':'流通域の編集'}</h2><div class="grid">${kSel(D.k)}
+ <label class="f">区分<select data-dk="level">${Object.keys(DL).map(l=>`<option value="${l}" ${D.level===l?'selected':''}>${DL[l]}</option>`).join('')}</select></label>
+ ${dIn('from','年代(西暦・から)',D.from,'inputmode="numeric"')}${dIn('to','年代(西暦・まで)',D.to,'inputmode="numeric"')}</div>
+ <h3>地域</h3><div class="chk">${regs().map(x=>`<label><input type="checkbox" data-dreg="${x.id}" ${D.regions.includes(x.id)?'checked':''}> ${esc(x.name)}</label>`).join('')}</div>
+ <label class="f" style="margin-top:10px">内容<textarea data-dk="note" rows="2">${esc(D.note)}</textarea></label>${dIn('src','出典番号',D.src,'placeholder="例 22,23"')}`;
+}
+function dPhase(){
+ return `<h2>${D.isNew?'段階を追加':'段階の編集'}</h2><div class="grid">${kSel(D.k)}${dIn('name','段階名',D.name)}
+ ${dIn('from','年代(西暦・から)',D.from,'inputmode="numeric"')}${dIn('to','年代(西暦・まで)',D.to,'inputmode="numeric"')}</div>
+ <label class="f">内容<textarea data-dk="note" rows="2">${esc(D.note)}</textarea></label>${dIn('src','出典番号',D.src,'placeholder="例 22"')}`;
+}
+const srcNums=v=>String(v||'').split(/[^0-9]+/).filter(Boolean).map(Number);
+async function refAct(act,t){
+ if(act==='kbdist'||act==='kbphase'){
+  const key=act==='kbdist'?'dist':'phases', i=t.dataset.i===''?-1:+t.dataset.i, o=i>=0?(KB[key]||[])[i]:null;
+  D=act==='kbdist'
+   ?{type:'dist',i,isNew:!o,canDel:!!o,k:o?.k||KB.kilns[0].id,level:o?.level||'main',from:o?.from??'',to:o?.to??'',regions:[...(o?.regions||[])],note:o?.note||'',src:(o?.src||[]).join(',')}
+   :{type:'phase',i,isNew:!o,canDel:!!o,k:o?.k||KB.kilns[0].id,name:o?.name||'',from:o?.from??'',to:o?.to??'',note:o?.note||'',src:(o?.src||[]).join(',')};
+  drawDlg();return true;}
+ if(!D||(D.type!=='dist'&&D.type!=='phase'))return false;
+ const key=D.type==='dist'?'dist':'phases';
+ if(act==='dsave'){
+  const p=yrPair(D.from,D.to);if(!p||p.from==null){toast('年代は「から」「まで」の両方を西暦で入れてください');return true;}
+  if(D.type==='phase'&&!String(D.name).trim()){toast('段階名を入れてください');return true;}
+  kbMut();KB[key]=KB[key]||[];
+  const o=D.type==='dist'?{k:D.k,...p,level:D.level,regions:[...D.regions],note:String(D.note).trim(),src:srcNums(D.src)}:{k:D.k,name:D.name.trim(),...p,note:String(D.note).trim(),src:srcNums(D.src)};
+  if(D.i>=0)KB[key][D.i]=o;else KB[key].push(o);await kbCommit();return true;}
+ if(act==='ddel'){if(!confirm('この行を削除しますか?'))return true;kbMut();KB[key].splice(D.i,1);await kbCommit('削除しました');return true;}
  return false;
 }
 function vIO(){
@@ -546,11 +686,11 @@ function dl(name,text,type){const a=document.createElement('a');a.href=URL.creat
 const stamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes());};
 function toCSV(){
  const fs=KB.features;
- const head=['遺跡名','調査次・地点','遺構','遺物番号','器種','部位・残存','推定時期','口径','底径','器高','色調(自由記述)',...fs.map(f=>f.name),'アプリ候補(有力・候補)','最終判定','確度','判定者','備考','更新日','基準データ版'];
+ const head=['遺跡名','出土地域','郡','調査次・地点','遺構','遺物番号','器種','部位・残存','推定時期','口径','底径','器高','色調(自由記述)',...fs.map(f=>f.name),'アプリ候補(有力・候補)','最終判定','最終判定の産地と流通域(参考)','年代・流通域を根拠に使用','確度','判定者','備考','更新日','基準データ版'];
  const cell=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
  const lines=[head].concat(S.list.map(r=>{
   const c=evaluate(r).filter(x=>x.kiln.status!=='未整備'&&(x.cls==='strong'||x.cls==='cand')).map(x=>x.kiln.name+'('+CL[x.cls]+')').join('、');
-  return [r.site,r.area,r.feature,r.no,r.form,r.part,period(r.period)?.label||'',r.d1,r.d2,r.h,r.color,...fs.map(f=>applies(f,r)?((r.obs||{})[f.id]||''):''),c,finalName(r.final),r.conf,r.by,r.memo,new Date(r.updated||r.created).toLocaleDateString('sv-SE'),r.kbVersion||''];
+  return [r.site,r.region?regName(r.region):'',r.gun||'',r.area,r.feature,r.no,r.form,r.part,period(r.period)?.label||'',r.d1,r.d2,r.h,r.color,...fs.map(f=>applies(f,r)?((r.obs||{})[f.id]||''):''),c,finalName(r.final),distSummary(r.final,r),r.usedDist?'はい':'',r.conf,r.by,r.memo,new Date(r.updated||r.created).toLocaleDateString('sv-SE'),r.kbVersion||''];
  }));
  return '﻿'+lines.map(l=>l.map(cell).join(',')).join('\r\n');
 }
@@ -573,6 +713,7 @@ document.addEventListener('click',async e=>{
   sb.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.cur.obs[f]===b.dataset.v));drawCands();return;}
  const t=e.target.closest('[data-act]');if(!t)return;const act=t.dataset.act;
  if(e.target.closest('a'))return;
+ if(await refAct(act,t))return;
  if(await kbAct(act,t))return;
  if(act==='new'){S.cur=newRec();go('edit');}
  else if(act==='open'){const r=S.list.find(x=>x.id===t.dataset.id);S.cur=JSON.parse(JSON.stringify(r));S.cur.obs=S.cur.obs||{};S.cur.photos=S.cur.photos||[];go('edit');}
@@ -588,13 +729,15 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('input',e=>{
  const dk=e.target.dataset.dk;if(dk&&D){const i=e.target.dataset.di;if(i!=null)D.rows[+i][dk]=e.target.value;else D[dk]=e.target.value;return;}
+ const dr=e.target.dataset.dreg;if(dr&&D){D.regions=e.target.checked?[...D.regions,dr]:D.regions.filter(x=>x!==dr);return;}
  const df=e.target.dataset.dform;if(df&&D){D.forms=e.target.checked?[...D.forms,df]:D.forms.filter(x=>x!==df);return;}
  if(e.target.id==='q'){S.q=e.target.value;const pos=e.target.selectionStart;render();const q=$('#q');q.focus();q.setSelectionRange(pos,pos);return;}
  const k=e.target.dataset.k;if(k&&S.cur)S.cur[k]=e.target.value;
 });
 document.addEventListener('change',async e=>{
  const k=e.target.dataset.k;
- if(k&&S.cur){S.cur[k]=e.target.value;if(k==='form'){render();}else if(k==='period')drawCands();return;}
+ const kc=e.target.dataset.kc;if(kc&&S.cur){S.cur[kc]=e.target.checked;return;}
+ if(k&&S.cur){S.cur[k]=e.target.value;if(k==='form'){render();}else if(k==='period'||k==='region')drawCands();return;}
  const f=e.target.files&&e.target.files[0];
  if(e.target.id==='ph'&&S.cur){for(const x of e.target.files){try{S.cur.photos.push(await shrink(x));}catch(err){toast(err.message);}}$('#thumbs').innerHTML=thumbs(S.cur);e.target.value='';}
  else if(e.target.id==='imp'&&f){try{const j=JSON.parse(await readFile(f));if(!Array.isArray(j.records))throw 0;let n=0;
