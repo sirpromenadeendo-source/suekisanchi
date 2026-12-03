@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2c5f8a">
+<title>須恵器産地判定</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="須恵器産地">
+<style>
+:root{--navy:#2c5f8a;--navy-d:#1f4666;--bg:#f3f5f8;--card:#fff;--line:#d5dbe3;--ink:#1c2733;--sub:#5b6875;
+--g:#1d7a46;--gb:#e3f4ea;--b:#1f5fa8;--bb:#e4eefb;--a:#8a5a00;--ab:#fdf1d6;--r:#a23030;--rb:#fbe6e6;--n:#5b6875;--nb:#eceff3}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:16px;line-height:1.5}
+header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:10;padding-top:env(safe-area-inset-top)}
+.hbar{display:flex;align-items:baseline;gap:10px;padding:10px 16px 6px}
+.hbar h1{font-size:18px;margin:0;font-weight:700}
+.hbar small{opacity:.8;font-size:12px}
+nav{display:flex;gap:4px;padding:0 12px;overflow-x:auto}
+nav button{background:none;border:0;color:#fff;opacity:.75;font-size:15px;padding:10px 14px;border-bottom:3px solid transparent;white-space:nowrap;font-family:inherit}
+nav button.on{opacity:1;border-bottom-color:#fff;font-weight:700}
+main{padding:16px;max-width:1280px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px;color:var(--navy-d)}
+.card h3{font-size:14px;margin:14px 0 6px;color:var(--sub);font-weight:700}
+label.f{display:block;font-size:13px;color:var(--sub);margin-bottom:10px}
+label.f input,label.f select,label.f textarea{display:block;width:100%;margin-top:3px;font:inherit;color:var(--ink);padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;min-height:44px}
+textarea{resize:vertical}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 12px}
+.btn{font:inherit;border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn.sub{background:#fff;color:var(--navy)}
+.btn.dan{background:#fff;color:var(--r);border-color:var(--r)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{flex:1}
+.feat{padding:10px 0;border-top:1px solid var(--line)}
+.feat:first-of-type{border-top:0}
+.feat .q{font-weight:700;font-size:15px}
+.feat .h{font-size:12.5px;color:var(--sub);margin:2px 0 6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:inherit;font-size:15px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:9px 13px;min-height:44px;cursor:pointer}
+.seg button.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+.cols{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:960px){.cols{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.stick{position:sticky;top:108px;max-height:calc(100vh - 124px);overflow:auto}}
+.kc{border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:8px;background:#fff}
+.kc .t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kc .t b{font-size:15px}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.c-strong{background:var(--gb);color:var(--g)}.c-cand{background:var(--bb);color:var(--b)}.c-mixed{background:var(--ab);color:var(--a)}.c-low{background:var(--rb);color:var(--r)}.c-none{background:var(--nb);color:var(--n)}
+.kc ul{margin:6px 0 0;padding:0;list-style:none;font-size:13.5px}
+.kc li{padding:3px 0 3px 22px;position:relative}
+.kc li::before{position:absolute;left:0;top:3px;font-weight:700}
+li.w-key::before{content:"◎";color:var(--g)}li.w-sup::before{content:"○";color:var(--b)}li.w-weak::before{content:"△";color:var(--a)}li.w-con::before{content:"×";color:var(--r)}
+.kc li small,.note{color:var(--sub);font-size:12.5px}
+.src{color:var(--navy);font-size:12px;white-space:nowrap}
+.warn{background:var(--ab);color:#5c3d00;border-radius:8px;padding:9px 11px;font-size:13.5px;margin-bottom:10px}
+.info{background:var(--bb);color:#143f70;border-radius:8px;padding:9px 11px;font-size:13.5px;margin-bottom:10px}
+.item{display:flex;gap:12px;align-items:center;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer}
+.item .m{flex:1;min-width:0}
+.item .m b{display:block;overflow-wrap:anywhere}
+.item .m span{font-size:13px;color:var(--sub)}
+.empty{text-align:center;color:var(--sub);padding:40px 10px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{color:var(--sub);font-size:12.5px;white-space:nowrap}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumb{position:relative}
+.thumb img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.thumb button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:var(--r);color:#fff;font-size:15px;line-height:1}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:50}
+#ov img{max-width:96vw;max-height:96vh}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2733;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;display:none;z-index:60}
+a{color:var(--navy)}
+</style>
+</head>
+<body>
+<header>
+  <div class="hbar"><h1>須恵器産地判定</h1><small id="ver"></small></div>
+  <nav id="nav">
+    <button data-tab="list">資料一覧</button>
+    <button data-tab="edit">判定</button>
+    <button data-tab="kb">基準データ</button>
+    <button data-tab="io">入出力</button>
+  </nav>
+</header>
+<main id="app"></main>
+<div id="ov"><img alt=""></div>
+<div id="toast"></div>
+<script>
+'use strict';
+const APP_VER='0.1.0';
+
+/* ===== 基準データ(標準) ===== 産地別同定基準表(2026-11-26版)から、出典で確認できた指標だけをルール化 */
+const KB_DEFAULT={
+ version:'2026-12-03a',
+ kilns:[
+  {id:'hiki',name:'南比企',prov:'武蔵',from:500,to:950,status:'整備',period:'6世紀初頭〜10世紀前半',src:[4,5]},
+  {id:'kaneko',name:'東金子',prov:'武蔵',from:740,to:1000,status:'整備',period:'8世紀半ば〜10世紀',src:[6]},
+  {id:'sueno',name:'末野',prov:'武蔵',from:690,to:1000,status:'一部',period:'7世紀末〜10世紀(9世紀最盛)',src:[9]},
+  {id:'tama',name:'南多摩',prov:'武蔵',from:700,to:1000,status:'一部',period:'8世紀前半〜半ばから10世紀ごろ',src:[5]},
+  {id:'niihari',name:'新治',prov:'常陸',from:690,to:900,status:'整備',period:'7世紀末〜9世紀末頃',src:[12]},
+  {id:'horinouchi',name:'堀ノ内',prov:'常陸',status:'整備',period:'8世紀中葉以前〜9世紀中葉(花見堂支群)',src:[1]},
+  {id:'mashiko',name:'益子',prov:'下野',status:'一部',period:'未照合',src:[1]},
+  {id:'kozuke',name:'上野諸窯',prov:'上野',status:'一部',period:'未照合',src:[14]},
+  {id:'sanwa',name:'三和',prov:'下総',status:'未整備',period:'9世紀代に流通',src:[1]},
+  {id:'konoha',name:'木葉下',prov:'常陸',status:'未整備',period:'未照合',src:[1]}
+ ],
+ features:[
+  {id:'shin',group:'胎土',name:'白色針状物質',hint:'海綿骨針の化石。器表・破断面に白い針状に見える',opts:['あり','なし']},
+  {id:'unmo',group:'胎土',name:'雲母',hint:'光を当てて角度を変えると光る粒',opts:['あり','なし']},
+  {id:'hen',group:'胎土',name:'片岩の粒',hint:'',opts:['あり','なし']},
+  {id:'haku',group:'胎土',name:'白色粒子',hint:'針状ではない白い粒',opts:['目立つ','目立たない']},
+  {id:'soji',group:'胎土',name:'素地の質',hint:'',opts:['緻密(きめ細かい)','細砂が多くざらつく','粗い']},
+  {id:'kata',group:'胎土',name:'焼き締まり',hint:'',opts:['硬質でつまる','普通','軟質']},
+  {id:'kiri',group:'成形・調整',name:'底部の切り離し',hint:'',forms:['坏','高台付坏','椀','皿'],opts:['ヘラ切り','回転糸切り','静止糸切り','不明瞭']},
+  {id:'teibu',group:'成形・調整',name:'底部の調整',hint:'',forms:['坏','高台付坏','椀','皿'],opts:['無調整','回転ヘラケズリ','手持ちヘラケズリ']},
+  {id:'katan',group:'成形・調整',name:'体部下端の調整',hint:'',forms:['坏','高台付坏','椀','皿'],opts:['無調整','回転ヘラケズリ','手持ちヘラケズリ']},
+  {id:'koen',group:'成形・調整',name:'口縁部の形',hint:'',forms:['坏','高台付坏','椀','皿'],opts:['外面が肥厚し内湾気味','外反する','直線的']},
+  {id:'tataki',group:'成形・調整',name:'外面の叩き目',hint:'',forms:['甕','壺'],opts:['同心円叩き','平行叩き','格子叩き','その他']}
+ ],
+ /* w: key=強い支持 / sup=支持 / weak=弱い矛盾 / con=矛盾。from,to はルールが当てはまる年代 */
+ rules:[
+  {f:'shin',v:'あり',k:['hiki'],w:'key',note:'南比企産の指標。土師器の胎土にも記載例があるので、技法と併せて判断する',src:[1,2,3,8]},
+  {f:'shin',v:'なし',k:['hiki'],w:'con',note:'素地が南比企に似ていても、白色針状物質を欠くものは産地不明とした報告例がある',src:[1]},
+  {f:'unmo',v:'あり',k:['niihari'],w:'key',note:'新治産の指標',src:[1,2]},
+  {f:'unmo',v:'あり',k:['horinouchi'],w:'con',note:'堀ノ内産は雲母を含まないとされる',src:[1]},
+  {f:'unmo',v:'なし',k:['niihari'],w:'con',note:'新治産の指標である雲母を欠く',src:[1,2]},
+  {f:'unmo',v:'なし',k:['horinouchi'],w:'sup',note:'堀ノ内産は雲母を含まないとされる',src:[1]},
+  {f:'hen',v:'あり',k:['sueno'],w:'key',note:'末野産の指標。同様の地質をもつ他産地との区別は未照合',src:[2]},
+  {f:'hen',v:'なし',k:['sueno'],w:'weak',note:'末野産の指標を欠く。片岩粒の少ない個体があるかは未照合',src:[2]},
+  {f:'haku',v:'目立つ',k:['horinouchi'],w:'sup',note:'1例の所見に基づく',src:[1]},
+  {f:'soji',v:'緻密(きめ細かい)',k:['horinouchi'],w:'sup',note:'緻密な素地とされる(1例の所見)',src:[1]},
+  {f:'soji',v:'緻密(きめ細かい)',k:['kaneko'],w:'sup',note:'前内出窯に似たきめ細かい素地の報告がある',src:[1]},
+  {f:'soji',v:'細砂が多くざらつく',k:['kaneko'],w:'sup',note:'細かい砂粒を多く含みややざらつく素地の報告がある',src:[1]},
+  {f:'soji',v:'粗い',k:['hiki'],w:'sup',note:'粗い素地は南比企に似るとされる。白色針状物質の有無と併せて判断する',src:[1]},
+  {f:'kata',v:'硬質でつまる',k:['kaneko'],w:'sup',note:'硬質でつまった素地を「東金子的」とする所見がある',src:[1]},
+  {f:'kata',v:'硬質でつまる',k:['horinouchi'],w:'sup',note:'堅緻な焼成とされる(1例の所見)',src:[1]},
+  {f:'kiri',v:'ヘラ切り',k:['niihari','horinouchi','mashiko'],w:'sup',note:'東関東の窯に特徴的。新治では普遍的',src:[1]},
+  {f:'kiri',v:'ヘラ切り',k:['hiki','kaneko','sueno','tama'],w:'con',from:800,to:900,note:'武蔵国内の窯では、少なくとも9世紀代にはほとんど採用されない',src:[1]},
+  {f:'kiri',v:'回転糸切り',k:['hiki','kaneko','sueno','tama'],w:'sup',note:'西関東・武蔵国内の窯は糸切りを特徴とする',src:[1]},
+  {f:'kiri',v:'回転糸切り',k:['niihari','horinouchi'],w:'weak',note:'東関東の窯はヘラ切りが主体',src:[1]},
+  {f:'teibu',v:'手持ちヘラケズリ',k:['niihari','horinouchi'],w:'sup',note:'ヘラ切り後に手持ちヘラケズリを施す',src:[1]},
+  {f:'teibu',v:'手持ちヘラケズリ',k:['kaneko'],w:'sup',from:700,to:800,note:'8世紀中葉〜後半の東金子に例がある',src:[1]},
+  {f:'teibu',v:'回転ヘラケズリ',k:['kaneko'],w:'sup',from:700,to:800,note:'8世紀中葉〜後半の東金子に例がある',src:[1]},
+  {f:'teibu',v:'無調整',k:['kaneko'],w:'sup',from:700,to:800,note:'8世紀中葉〜後半の東金子に回転糸切り無調整の例がある',src:[1]},
+  {f:'katan',v:'手持ちヘラケズリ',k:['niihari','horinouchi','mashiko'],w:'sup',note:'東関東の坏の特徴',src:[1]},
+  {f:'katan',v:'手持ちヘラケズリ',k:['hiki','kaneko','sueno','tama'],w:'con',from:800,to:900,note:'武蔵国内の窯では、少なくとも9世紀代にはほとんど採用されない',src:[1]},
+  {f:'koen',v:'外面が肥厚し内湾気味',k:['horinouchi'],w:'sup',note:'堀ノ内産に多い形態とされる',src:[1]},
+  {f:'tataki',v:'同心円叩き',k:['niihari'],w:'sup',note:'新治産の甕に例がある。雲母の有無と併せて判断する',src:[1]},
+  {f:'tataki',v:'平行叩き',k:['niihari'],w:'sup',note:'新治産の甕に例がある。雲母の有無と併せて判断する',src:[1]},
+  {f:'_form',v:'羽釜',k:['kozuke'],w:'sup',note:'須恵器系の羽釜は9世紀末〜10世紀初頭に上野で成立(吉井型・乗附型・月夜野型)',src:[14]}
+ ],
+ sources:[
+  {no:1,t:'「向原遺跡38号住居跡出土土器をめぐって」(全国遺跡報告総覧 article 3926)',u:'https://sitereports.nabunken.go.jp/ja/article/3926/pdf_page'},
+  {no:2,t:'春日部市郷土資料館「須恵器生産地別の特徴」2017',u:'https://schit.net/kasukabe/center/blogs/blog_entries/view/220/b1ea8eaa802a4419629ccf9d021ecc1e?frame_id=1412'},
+  {no:3,t:'Wikipedia英語版 Minamihiki Kiln Site',u:'https://en.wikipedia.org/wiki/Minamihiki_Kiln_Site'},
+  {no:4,t:'鳩山町による南比企窯跡群の概要(全国遺跡報告総覧 article 14788)',u:'https://sitereports.nabunken.go.jp/ja/article/14788/pdf_page'},
+  {no:5,t:'神奈川県 考古学講座資料「古代相模の須恵器と流通」',u:'https://www.pref.kanagawa.jp/documents/8040/r4kouza5.pdf'},
+  {no:6,t:'入間市「いるま・こども郷土資料 No.41 東金子窯跡群」',u:'https://www.city.iruma.saitama.jp/material/files/group/87/sin41-45.pdf'},
+  {no:8,t:'横浜市 発掘調査報告(写真図版・付編)',u:'https://www.city.yokohama.lg.jp/kurashi/kyodo-manabi/bunkazai/bunya12000.files/0044_20250520.pdf'},
+  {no:9,t:'『日本歴史地名大系』「末野窯跡群」(コトバンク)',u:'https://kotobank.jp/word/%E6%9C%AB%E9%87%8E%E7%AA%AF%E8%B7%A1%E7%BE%A4-3038716'},
+  {no:12,t:'土浦市「土浦の考古学 No.16 土浦の須恵器生産」2018',u:'https://www.city.tsuchiura.lg.jp/data/doc/1549414155_doc_45_0.pdf'},
+  {no:14,t:'桜岡正信「月夜野型羽釜の生産と流通」(全国遺跡報告総覧 article 20156)',u:'https://sitereports.nabunken.go.jp/en/article/20156/pdf_page'}
+ ]
+};
+
+const PERIODS=[{id:'8a',label:'8世紀前半',from:700,to:750},{id:'8b',label:'8世紀後半',from:750,to:800},{id:'9a',label:'9世紀前半',from:800,to:850},{id:'9b',label:'9世紀後半',from:850,to:900},{id:'10a',label:'10世紀前半',from:900,to:950},{id:'10b',label:'10世紀後半',from:950,to:1000}];
+const FORMS=['坏','高台付坏','椀','皿','蓋','壺','甕','鉢','瓶','羽釜','その他'];
+const CONF=['確実','ほぼ確実','可能性あり','不明'];
+const WL={key:'強い支持',sup:'支持',weak:'弱い矛盾',con:'矛盾'};
+const CL={strong:'有力',cand:'候補',mixed:'要検討',low:'可能性低い',none:'判断材料なし'};
+const CORDER=['strong','cand','mixed','low','none'];
+
+let KB=KB_DEFAULT, kbCustom=false;
+let S={tab:'list',cur:null,list:[],q:''};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ===== IndexedDB ===== */
+let _db;
+function db(){return _db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('sue_sanchi',1);
+ r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('records',{keyPath:'id'});d.createObjectStore('meta');};
+ r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));}
+async function tx(store,mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);});}
+const dbAll=()=>tx('records','readonly',s=>s.getAll());
+const dbPut=r=>tx('records','readwrite',s=>s.put(r));
+const dbDel=id=>tx('records','readwrite',s=>s.delete(id));
+const metaGet=k=>tx('meta','readonly',s=>s.get(k));
+const metaPut=(k,v)=>tx('meta','readwrite',s=>s.put(v,k));
+const metaDel=k=>tx('meta','readwrite',s=>s.delete(k));
+
+/* ===== 判定 ===== */
+const kiln=id=>KB.kilns.find(k=>k.id===id);
+const feat=id=>KB.features.find(f=>f.id===id);
+const period=id=>PERIODS.find(p=>p.id===id);
+const applies=(f,rec)=>!f.forms||!rec.form||f.forms.includes(rec.form);
+const overlap=(a1,a2,b1,b2)=>a1<b2&&b1<a2;
+
+function evaluate(rec){
+ const p=period(rec.period), out={};
+ KB.kilns.forEach(k=>out[k.id]={kiln:k,hits:[]});
+ for(const r of KB.rules){
+  let val, fname;
+  if(r.f==='_form'){val=rec.form;fname='器種';}
+  else{const f=feat(r.f);if(!f||!applies(f,rec))continue;val=(rec.obs||{})[r.f];fname=f.name;}
+  if(val!==r.v)continue;
+  let cond='';
+  if(r.from!=null){ if(p){ if(!overlap(p.from,p.to,r.from,r.to))continue; } else cond='時期未入力のため参考'; }
+  for(const kid of r.k) if(out[kid]) out[kid].hits.push({w:r.w,text:fname+':'+r.v,note:r.note,src:r.src||[],cond});
+ }
+ if(p) for(const k of KB.kilns){
+  if(k.from!=null&&!overlap(p.from,p.to,k.from,k.to))
+   out[k.id].hits.push({w:'con',text:'推定時期:'+p.label,note:'操業期間('+k.period+')の外',src:k.src||[],cond:''});
+ }
+ return Object.values(out).map(o=>{
+  const n={key:0,sup:0,weak:0,con:0};o.hits.forEach(h=>n[h.w]++);
+  const pos=n.key*3+n.sup,neg=n.con*2+n.weak;
+  let cls='none';
+  if(pos===0&&neg===0)cls='none';
+  else if(pos===0)cls='low';
+  else if(n.con>0)cls='mixed';
+  else if(n.key>0)cls='strong';
+  else cls=pos>neg?'cand':'mixed';
+  return {...o,cls,score:pos-neg};
+ }).sort((a,b)=>CORDER.indexOf(a.cls)-CORDER.indexOf(b.cls)||b.score-a.score);
+}
+/* 未観察で、候補どうしを分けられる項目 */
+function nextLooks(rec,res){
+ const live=new Set(res.filter(r=>['strong','cand','mixed'].includes(r.cls)).map(r=>r.kiln.id));
+ const out=[];
+ for(const f of KB.features){
+  if(!applies(f,rec)||(rec.obs||{})[f.id])continue;
+  const ks=new Set();
+  KB.rules.filter(r=>r.f===f.id).forEach(r=>r.k.forEach(k=>{if(!live.size||live.has(k))ks.add(k);}));
+  if(ks.size)out.push({f,kilns:[...ks].map(k=>kiln(k)?.name).filter(Boolean)});
+ }
+ return out;
+}
+
+/* ===== 画面 ===== */
+function newRec(){return{id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),site:'',area:'',feature:'',no:'',form:'',part:'',period:'',d1:'',d2:'',h:'',color:'',obs:{},final:'',conf:'',by:localStorage.getItem('sue_by')||'',memo:'',photos:[],created:new Date().toISOString(),updated:''};}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2200);}
+function go(tab){S.tab=tab;render();window.scrollTo(0,0);}
+function render(){
+ $('#ver').textContent='v'+APP_VER+' / 基準データ '+KB.version+(kbCustom?'(読込)':'');
+ document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
+ const a=$('#app');
+ a.innerHTML=({list:vList,edit:vEdit,kb:vKB,io:vIO})[S.tab]();
+ if(S.tab==='edit'&&S.cur)drawCands();
+}
+const srcTag=ns=>(ns||[]).map(n=>'<span class="src">['+n+']</span>').join('');
+const finalName=v=>v==='unknown'?'不明':v==='outside'?'関東外(湖西・猿投など)':v==='other'?'その他':(kiln(v)?.name||'');
+
+function vList(){
+ const q=S.q.trim();
+ const rows=S.list.filter(r=>!q||[r.site,r.area,r.feature,r.no,r.form,finalName(r.final)].join(' ').includes(q))
+  .sort((a,b)=>(b.updated||b.created).localeCompare(a.updated||a.created));
+ return `<div class="row" style="margin-bottom:12px"><button class="btn" data-act="new">+ 新しい資料</button>
+ <input id="q" placeholder="遺跡名・遺構・遺物番号で絞り込み" value="${esc(S.q)}" style="flex:1;min-width:180px;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;min-height:44px"></div>
+ ${rows.length?rows.map(r=>`<div class="item" data-act="open" data-id="${r.id}"><div class="m"><b>${esc(r.site||'(遺跡名未入力)')} ${esc(r.feature)} ${esc(r.no)}</b>
+ <span>${esc([r.form,period(r.period)?.label].filter(Boolean).join('・')||'器種・時期未入力')}</span></div>
+ <span class="tag ${r.final&&r.final!=='unknown'?'c-strong':'c-none'}">${esc(finalName(r.final)||'未判定')}</span></div>`).join('')
+ :`<div class="empty">${S.list.length?'該当する資料がありません':'まだ資料がありません。「+ 新しい資料」から登録します'}</div>`}`;
+}
+
+function vEdit(){
+ const r=S.cur;
+ if(!r)return `<div class="empty">資料一覧から資料を選ぶか、新しく登録してください<br><br><button class="btn" data-act="new">+ 新しい資料</button></div>`;
+ const inp=(k,l,extra='')=>`<label class="f">${l}<input data-k="${k}" value="${esc(r[k])}" ${extra}></label>`;
+ const sel=(k,l,opts)=>`<label class="f">${l}<select data-k="${k}"><option value="">未選択</option>${opts.map(o=>`<option value="${esc(o[0])}" ${r[k]===o[0]?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+ const groups=[...new Set(KB.features.map(f=>f.group))];
+ const feats=groups.map(g=>`<h3>${esc(g)}</h3>`+KB.features.filter(f=>f.group===g).map(f=>{
+   if(!applies(f,r))return '';
+   return `<div class="feat"><div class="q">${esc(f.name)}</div>${f.hint?`<div class="h">${esc(f.hint)}</div>`:''}
+   <div class="seg" data-f="${f.id}">${f.opts.map(o=>`<button type="button" class="${r.obs[f.id]===o?'on':''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;}).join('')).join('');
+ const finals=KB.kilns.map(k=>[k.id,k.prov+' '+k.name]).concat([['outside','関東外(湖西・猿投など)'],['other','その他(備考に記入)'],['unknown','不明']]);
+ return `<div class="cols"><div>
+ <div class="card"><h2>資料情報</h2><div class="grid">
+  ${inp('site','遺跡名')}${inp('area','調査次・地点')}${inp('feature','遺構')}${inp('no','遺物番号')}
+  ${sel('form','器種',FORMS.map(f=>[f,f]))}${inp('part','部位・残存')}
+  ${sel('period','推定時期',PERIODS.map(p=>[p.id,p.label]))}
+  ${inp('d1','口径(cm)','inputmode="decimal"')}${inp('d2','底径(cm)','inputmode="decimal"')}${inp('h','器高(cm)','inputmode="decimal"')}${inp('color','色調')}
+ </div></div>
+ <div class="card"><h2>観察</h2><div class="note">見えた所見だけ選びます。もう一度押すと未観察に戻ります。器種に合わない項目は表示されません。</div>${feats}</div>
+ <div class="card"><h2>写真</h2><input type="file" id="ph" accept="image/*" multiple><div class="thumbs" id="thumbs">${thumbs(r)}</div></div>
+ </div><div><div class="stick">
+ <div class="card"><h2>候補産地</h2><div id="cands"></div></div>
+ <div class="card"><h2>最終判定</h2><div class="grid">${sel('final','産地',finals)}${sel('conf','確度',CONF.map(c=>[c,c]))}${inp('by','判定者')}</div>
+  <label class="f">備考・判定理由<textarea data-k="memo" rows="3">${esc(r.memo)}</textarea></label>
+  <div class="row"><button class="btn" data-act="save">保存</button><button class="btn sub" data-act="back">一覧へ</button><span class="sp"></span><button class="btn dan" data-act="del">削除</button></div></div>
+ </div></div></div>`;
+}
+const thumbs=r=>(r.photos||[]).map((p,i)=>`<div class="thumb"><img src="${p}" data-act="zoom" data-i="${i}" alt="写真${i+1}"><button data-act="rmph" data-i="${i}" aria-label="写真を削除">×</button></div>`).join('');
+
+function drawCands(){
+ const r=S.cur, el=$('#cands'); if(!el)return;
+ const res=evaluate(r), any=res.some(x=>x.hits.length);
+ const ready=res.filter(x=>x.kiln.status!=='未整備');
+ const shown=ready.filter(x=>x.cls!=='none');
+ const nl=nextLooks(r,res);
+ const un=KB.kilns.filter(k=>k.status==='未整備').map(k=>k.name), part=KB.kilns.filter(k=>k.status==='一部').map(k=>k.name);
+ el.innerHTML=(any?shown.map(x=>`<div class="kc"><div class="t"><b>${esc(x.kiln.name)}</b><small class="note">${esc(x.kiln.prov)}</small><span class="tag c-${x.cls}">${CL[x.cls]}</span>${x.kiln.status==='一部'?'<small class="note">基準一部のみ</small>':''}</div>
+  <ul>${x.hits.map(h=>`<li class="w-${h.w}"><b>${WL[h.w]}</b> ${esc(h.text)} ${srcTag(h.src)}<br><small>${esc(h.note)}${h.cond?' ※'+esc(h.cond):''}</small></li>`).join('')}</ul></div>`).join('')
+  :'<div class="info">観察項目を選ぶと、候補産地と根拠がここに出ます。</div>')
+ +(nl.length?`<div class="info"><b>次に見ると絞れる項目</b><br>${nl.slice(0,5).map(n=>esc(n.f.name)+'('+esc(n.kilns.join('・'))+')').join('、')}</div>`:'')
+ +`<div class="warn">候補は出典で確認できた指標だけで出しています。${un.length?esc(un.join('・'))+'と関東外の産地は基準が未整備で、候補に出ません。':''}${part.length?esc(part.join('・'))+'は指標が一部しかありません。':''}出土地は採点に使っていません。</div>`;
+}
+
+function vKB(){
+ return `<div class="card"><h2>産地</h2><div class="tw"><table><tr><th>国</th><th>窯跡群</th><th>操業時期</th><th>基準の整備</th><th>ルール数</th></tr>
+ ${KB.kilns.map(k=>`<tr><td>${esc(k.prov)}</td><td>${esc(k.name)}</td><td>${esc(k.period)} ${srcTag(k.src)}</td><td>${esc(k.status)}</td><td>${KB.rules.filter(r=>r.k.includes(k.id)).length}</td></tr>`).join('')}</table></div></div>
+ <div class="card"><h2>判定ルール</h2><div class="tw"><table><tr><th>観察項目</th><th>所見</th><th>産地</th><th>重み</th><th>年代条件</th><th>根拠</th></tr>
+ ${KB.rules.map(r=>`<tr><td>${esc(r.f==='_form'?'器種':feat(r.f)?.name)}</td><td>${esc(r.v)}</td><td>${esc(r.k.map(k=>kiln(k)?.name).join('・'))}</td><td>${WL[r.w]}</td><td>${r.from!=null?r.from+'〜'+r.to+'年':''}</td><td>${esc(r.note)} ${srcTag(r.src)}</td></tr>`).join('')}</table></div></div>
+ <div class="card"><h2>出典</h2><div class="tw"><table>${KB.sources.map(s=>`<tr><td>[${s.no}]</td><td>${s.u?`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a>`:esc(s.t)}</td></tr>`).join('')}</table></div></div>`;
+}
+function vIO(){
+ return `<div class="card"><h2>判定記録</h2><div class="note" style="margin-bottom:10px">記録はこの端末のブラウザ内に保存されます。端末の入れ替えやブラウザのデータ消去に備えて、バックアップを書き出してください。写真はバックアップ(JSON)にだけ含まれます。</div>
+ <div class="row"><button class="btn" data-act="csv">観察表をCSVで書き出す</button><button class="btn sub" data-act="bak">バックアップを書き出す</button><label class="btn sub">バックアップを読み込む<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>
+ <div class="card"><h2>基準データ</h2><div class="note" style="margin-bottom:10px">現在:${esc(KB.version)}(${kbCustom?'読み込んだデータ':'標準'})。産地・観察項目・ルール・出典をJSONで入れ替えられます。</div>
+ <div class="row"><button class="btn sub" data-act="kbout">基準データを書き出す</button><label class="btn sub">基準データを読み込む<input type="file" id="kbin" accept=".json,application/json" hidden></label>${kbCustom?'<button class="btn dan" data-act="kbreset">標準に戻す</button>':''}</div></div>`;
+}
+
+/* ===== 入出力 ===== */
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+const stamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes());};
+function toCSV(){
+ const fs=KB.features;
+ const head=['遺跡名','調査次・地点','遺構','遺物番号','器種','部位・残存','推定時期','口径','底径','器高','色調',...fs.map(f=>f.name),'アプリ候補(有力・候補)','最終判定','確度','判定者','備考','更新日','基準データ版'];
+ const cell=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+ const lines=[head].concat(S.list.map(r=>{
+  const c=evaluate(r).filter(x=>x.kiln.status!=='未整備'&&(x.cls==='strong'||x.cls==='cand')).map(x=>x.kiln.name+'('+CL[x.cls]+')').join('、');
+  return [r.site,r.area,r.feature,r.no,r.form,r.part,period(r.period)?.label||'',r.d1,r.d2,r.h,r.color,...fs.map(f=>applies(f,r)?((r.obs||{})[f.id]||''):''),c,finalName(r.final),r.conf,r.by,r.memo,new Date(r.updated||r.created).toLocaleDateString('sv-SE'),r.kbVersion||''];
+ }));
+ return '﻿'+lines.map(l=>l.map(cell).join(',')).join('\r\n');
+}
+function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsText(f);});}
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
+ img.onload=()=>{const m=1600,s=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.82));};
+ img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('画像を読めません'));};img.src=u;});}
+function validKB(k){return k&&Array.isArray(k.kilns)&&Array.isArray(k.features)&&Array.isArray(k.rules)&&Array.isArray(k.sources)&&k.version
+ &&k.kilns.every(x=>x.id&&x.name)&&k.features.every(x=>x.id&&x.name&&Array.isArray(x.opts))&&k.rules.every(x=>x.f&&x.v&&Array.isArray(x.k)&&WL[x.w]);}
+
+/* ===== イベント ===== */
+async function save(silent){const r=S.cur;if(!r)return;r.updated=new Date().toISOString();r.kbVersion=KB.version;if(r.by)localStorage.setItem('sue_by',r.by);
+ await dbPut(r);const i=S.list.findIndex(x=>x.id===r.id);if(i>=0)S.list[i]=r;else S.list.push(r);if(!silent)toast('保存しました');}
+document.addEventListener('click',async e=>{
+ const nb=e.target.closest('#nav button');if(nb){go(nb.dataset.tab);return;}
+ if(e.target.closest('#ov')){$('#ov').style.display='none';return;}
+ const sb=e.target.closest('.seg button');
+ if(sb&&S.cur){const f=sb.parentElement.dataset.f,v=sb.dataset.v;if(S.cur.obs[f]===v)delete S.cur.obs[f];else S.cur.obs[f]=v;
+  sb.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.cur.obs[f]===b.dataset.v));drawCands();return;}
+ const t=e.target.closest('[data-act]');if(!t)return;const act=t.dataset.act;
+ if(act==='new'){S.cur=newRec();go('edit');}
+ else if(act==='open'){const r=S.list.find(x=>x.id===t.dataset.id);S.cur=JSON.parse(JSON.stringify(r));S.cur.obs=S.cur.obs||{};S.cur.photos=S.cur.photos||[];go('edit');}
+ else if(act==='save'){await save();}
+ else if(act==='back'){go('list');}
+ else if(act==='del'){if(confirm('この資料の記録を削除しますか?')){await dbDel(S.cur.id);S.list=S.list.filter(x=>x.id!==S.cur.id);S.cur=null;go('list');toast('削除しました');}}
+ else if(act==='zoom'){$('#ov img').src=S.cur.photos[+t.dataset.i];$('#ov').style.display='flex';}
+ else if(act==='rmph'){S.cur.photos.splice(+t.dataset.i,1);$('#thumbs').innerHTML=thumbs(S.cur);}
+ else if(act==='csv'){if(!S.list.length)return toast('記録がありません');dl('須恵器産地判定_観察表_'+stamp()+'.csv',toCSV(),'text/csv');}
+ else if(act==='bak'){dl('須恵器産地判定_バックアップ_'+stamp()+'.json',JSON.stringify({app:'sue_sanchi',ver:APP_VER,records:S.list}),'application/json');}
+ else if(act==='kbout'){dl('須恵器産地判定_基準データ_'+KB.version+'.json',JSON.stringify(KB,null,1),'application/json');}
+ else if(act==='kbreset'){if(confirm('基準データを標準に戻しますか?')){await metaDel('kb');KB=KB_DEFAULT;kbCustom=false;render();toast('標準に戻しました');}}
+});
+document.addEventListener('input',e=>{
+ if(e.target.id==='q'){S.q=e.target.value;const pos=e.target.selectionStart;render();const q=$('#q');q.focus();q.setSelectionRange(pos,pos);return;}
+ const k=e.target.dataset.k;if(k&&S.cur)S.cur[k]=e.target.value;
+});
+document.addEventListener('change',async e=>{
+ const k=e.target.dataset.k;
+ if(k&&S.cur){S.cur[k]=e.target.value;if(k==='form'){render();}else if(k==='period')drawCands();return;}
+ const f=e.target.files&&e.target.files[0];
+ if(e.target.id==='ph'&&S.cur){for(const x of e.target.files){try{S.cur.photos.push(await shrink(x));}catch(err){toast(err.message);}}$('#thumbs').innerHTML=thumbs(S.cur);e.target.value='';}
+ else if(e.target.id==='imp'&&f){try{const j=JSON.parse(await readFile(f));if(!Array.isArray(j.records))throw 0;let n=0;
+   for(const r of j.records){if(!r.id)continue;r.obs=r.obs||{};r.photos=r.photos||[];await dbPut(r);n++;}S.list=await dbAll();render();toast(n+'件を読み込みました(同じIDは上書き)');}catch(err){toast('バックアップの形式が違います');}}
+ else if(e.target.id==='kbin'&&f){try{const j=JSON.parse(await readFile(f));if(!validKB(j))throw 0;await metaPut('kb',j);KB=j;kbCustom=true;render();toast('基準データ '+j.version+' を読み込みました');}catch(err){toast('基準データの形式が違います');}}
+});
+
+(async()=>{try{const k=await metaGet('kb');if(validKB(k)){KB=k;kbCustom=true;}S.list=await dbAll();}catch(e){toast('保存領域を開けません。記録は保存されません');}render();})();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
