@@ -41,10 +41,52 @@ textarea{resize:vertical}
 .feat .q{font-weight:700;font-size:15px}
 .feat .h{font-size:12.5px;color:var(--sub);margin:2px 0 6px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
-.seg button{font:inherit;font-size:15px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:9px 13px;min-height:44px;cursor:pointer}
-.seg button.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+.seg button,.chips button{font:inherit;font-size:15px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:9px 13px;min-height:44px;cursor:pointer}
+.seg button.on,.chips button.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
 .cols{display:grid;grid-template-columns:1fr;gap:14px}
-@media(min-width:960px){.cols{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.stick{position:sticky;top:108px;max-height:calc(100vh - 124px);overflow:auto}}
+.ehead{position:sticky;top:var(--hh,84px);z-index:8;background:var(--bg);margin:-16px -16px 12px;padding:10px 16px 8px;border-bottom:1px solid var(--line)}
+.et{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;min-width:0}
+.et b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.et span{font-size:13px;color:var(--sub);white-space:nowrap}
+.steps{display:flex;gap:6px}
+.steps button{flex:1;font:inherit;font-size:15px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:999px;padding:8px 10px;min-height:42px;cursor:pointer}
+.steps button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.strip{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;cursor:pointer}
+.chip{font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.sp{display:none}.sp.on{display:block}
+.bar{position:sticky;bottom:0;z-index:8;display:flex;gap:8px;align-items:center;background:var(--bg);margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sp2{flex:1}
+.nx{margin-bottom:14px}
+.card.key{border-color:var(--navy);border-width:2px}
+.fl{font-size:13px;color:var(--sub);margin:10px 0 5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pgrid{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}
+.pc{font-size:14px;font-weight:700;color:var(--sub);white-space:nowrap}
+.pgrid .chips button{min-width:64px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+details.grp{padding:0}
+details.grp>summary{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-weight:700;color:var(--navy-d);font-size:15.5px;list-style:none}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::before{content:"▸";margin-right:8px;color:var(--sub)}
+details.grp[open]>summary::before{content:"▾"}
+details.grp>summary span:first-child{flex:1}
+.gc{font-size:13px;font-weight:700;color:var(--sub);background:var(--nb);border-radius:999px;padding:2px 10px}
+.frow{display:grid;grid-template-columns:minmax(150px,210px) 1fr;gap:6px 14px;align-items:center;padding:8px 16px;border-top:1px solid var(--line)}
+.fq{font-weight:700;font-size:15px}
+.fq small{display:block;font-weight:400;font-size:12px;color:var(--sub);line-height:1.35;margin-top:2px}
+@media(max-width:560px){.frow{grid-template-columns:1fr}}
+details.kc>summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;list-style:none;min-height:30px}
+details.kc>summary::-webkit-details-marker{display:none}
+details.kc>summary b{font-size:16px}
+.cnt{font-size:14px;font-weight:700;display:inline-flex;gap:6px;color:var(--sub)}
+.btn.sm{min-height:38px;padding:6px 12px;font-size:14px;margin-top:8px}
+.lowbox{background:var(--bg)}
+.lowrow{font-size:13.5px;padding:5px 0;border-top:1px solid var(--line);margin-top:5px}
+.lim{font-size:12.5px;color:var(--sub);margin-top:8px}
+.lim summary{cursor:pointer}
+@media(min-width:960px){.cols{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.stick{position:sticky;top:calc(var(--hh,84px) + 96px);max-height:calc(100vh - var(--hh,84px) - 170px);overflow:auto}
+ .sp.on{display:none}.sp.onw{display:block}.steps{max-width:420px}.steps button[data-step=res],.strip,.nres{display:none}
+ .steps button.on{background:#fff;border-color:var(--line);color:var(--sub)}.steps button.onw{background:var(--navy);border-color:var(--navy);color:#fff}}
 .kc{border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:8px;background:#fff}
 .kc .t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .kc .t b{font-size:15px}
@@ -121,7 +163,7 @@ summary{cursor:pointer;padding:4px 0}
 <div id="toast"></div>
 <script>
 'use strict';
-const APP_VER='0.4.0';
+const APP_VER='0.5.0';
 
 /* ===== 基準データ(標準) =====
    観察項目の構成は遠藤2026(出典22)の観察要素に合わせる:
@@ -403,13 +445,15 @@ function nextLooks(rec,res){
 /* ===== 画面 ===== */
 function newRec(){return{id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),site:'',region:'',gun:'',usedDist:false,area:'',feature:'',no:'',form:'',part:'',period:'',d1:'',d2:'',h:'',color:'',obs:{},final:'',conf:'',by:localStorage.getItem('sue_by')||'',memo:'',photos:[],created:new Date().toISOString(),updated:''};}
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2200);}
+const lastRec=()=>S.list.slice().sort((a,b)=>(b.updated||b.created).localeCompare(a.updated||a.created))[0];
+function carry(n,o){if(o){for(const k of ['site','region','gun','area','feature'])n[k]=o[k]||'';n.by=o.by||n.by;n.carried=!!(o.site||o.area||o.feature);}return n;}
 function go(tab){S.tab=tab;render();window.scrollTo(0,0);}
 function render(){
  $('#ver').textContent='v'+APP_VER+' / 基準データ '+KB.version+(kbCustom?'(変更あり)':'');
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
  const a=$('#app');
  a.innerHTML=({list:vList,edit:vEdit,kb:vKB,io:vIO})[S.tab]();
- if(S.tab==='edit'&&S.cur)drawCands();
+ if(S.tab==='edit'&&S.cur){drawCands();applyStep();}
 }
 const srcTag=ns=>(ns||[]).map(n=>'<span class="src">['+n+']</span>').join('');
 const finalName=v=>v==='unknown'?'不明':v==='outside'?'関東外(湖西・猿投など)':v==='other'?'その他':(kiln(v)?.name||'');
@@ -426,49 +470,78 @@ function vList(){
  :`<div class="empty">${S.list.length?'該当する資料がありません':'まだ資料がありません。「+ 新しい資料」から登録します'}</div>`}`;
 }
 
+/* ===== 判定画面(①資料 ②観察 ③判定) ===== */
+const STEPS=[['info','① 資料'],['obs','② 観察'],['res','③ 判定']];
+function setStep(st){S.step=st;applyStep();window.scrollTo(0,0);}
+function applyStep(){
+ const wide=S.step==='res'?(S.wideStep||'obs'):S.step; if(S.step!=='res')S.wideStep=S.step;
+ document.querySelectorAll('.sp').forEach(e=>{e.classList.toggle('on',e.dataset.step===S.step);e.classList.toggle('onw',e.dataset.step==='res'||e.dataset.step===wide);});
+ document.querySelectorAll('.steps button').forEach(b=>{b.classList.toggle('on',b.dataset.step===S.step);b.classList.toggle('onw',b.dataset.step===wide);});
+}
+const obsCount=r=>KB.features.filter(f=>applies(f,r)&&r.obs[f.id]).length;
+function groupCount(g,r){const fs=KB.features.filter(f=>f.group===g&&applies(f,r));return fs.filter(f=>r.obs[f.id]).length+'/'+fs.length;}
+function updCounts(){const r=S.cur;document.querySelectorAll('[data-gc]').forEach(e=>e.textContent=groupCount(e.dataset.gc,r));const n=$('#obsn');if(n)n.textContent=obsCount(r)?'('+obsCount(r)+')':'';}
+
 function vEdit(){
  const r=S.cur;
  if(!r)return `<div class="empty">資料一覧から資料を選ぶか、新しく登録してください<br><br><button class="btn" data-act="new">+ 新しい資料</button></div>`;
+ if(!S.step)S.step='info';
  const inp=(k,l,extra='')=>`<label class="f">${l}<input data-k="${k}" value="${esc(r[k])}" ${extra}></label>`;
  const sel=(k,l,opts)=>`<label class="f">${l}<select data-k="${k}"><option value="">未選択</option>${opts.map(o=>`<option value="${esc(o[0])}" ${r[k]===o[0]?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+ const cents=[...new Set(PERIODS.map(p=>p.id.split('-')[0]))];
+ const info=`<div class="card key"><h2>判定に使う項目</h2>
+  <div class="fl">器種</div><div class="chips" data-pick="form">${FORMS.map(f=>`<button type="button" class="${r.form===f?'on':''}" data-v="${f}">${f}</button>`).join('')}</div>
+  <div class="fl">推定時期(四半世紀)</div><div class="pgrid">${cents.map(c=>`<div class="pc">${c}世紀</div><div class="chips" data-pick="period">${PERIODS.filter(p=>p.id.startsWith(c+'-')).map(p=>`<button type="button" class="${r.period===p.id?'on':''}" data-v="${p.id}">第${p.id.split('-')[1]}</button>`).join('')}</div>`).join('')}</div>
+  <div class="grid" style="margin-top:12px">${sel('region','出土地域(流通域の参考表示に使用)',regs().map(x=>[x.id,x.name]))}</div></div>
+ <div class="card"><h2>資料の特定</h2>${r.carried?'<div class="note" style="margin-bottom:8px">遺跡名・調査次・遺構などは前の資料から引き継いでいます。</div>':''}
+  <div class="grid">${inp('site','遺跡名')}${inp('gun','郡(任意)')}${inp('area','調査次・地点')}${inp('feature','遺構')}${inp('no','遺物番号')}${inp('part','部位・残存')}</div></div>
+ <div class="card"><h2>法量・メモ</h2><div class="grid g4">${inp('d1','口径(cm)','inputmode="decimal"')}${inp('d2','底径(cm)','inputmode="decimal"')}${inp('h','器高(cm)','inputmode="decimal"')}${inp('color','色調(自由記述)')}</div>
+  <div class="fl">写真</div><input type="file" id="ph" accept="image/*" multiple><div class="thumbs" id="thumbs">${thumbs(r)}</div></div>
+ <div class="row nx"><span class="sp2"></span><button class="btn" data-step="obs">観察へ進む →</button></div>`;
  const groups=[...new Set(KB.features.map(f=>f.group))];
- const feats=groups.map(g=>`<h3>${esc(g)}</h3>`+KB.features.filter(f=>f.group===g).map(f=>{
-   if(!applies(f,r))return '';
-   return `<div class="feat"><div class="q">${esc(f.name)}</div>${f.hint?`<div class="h">${esc(f.hint)}</div>`:''}
-   <div class="seg" data-f="${f.id}">${f.opts.map(o=>`<button type="button" class="${r.obs[f.id]===o?'on':''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;}).join('')).join('');
+ const obs=`${r.form?'':'<div class="info">①で器種を選ぶと、その器種に合わない項目が隠れます。</div>'}`+groups.map(g=>{
+   const fs=KB.features.filter(f=>f.group===g&&applies(f,r)); if(!fs.length)return '';
+   return `<details class="card grp" open><summary><span>${esc(g)}</span><span class="gc" data-gc="${esc(g)}">${groupCount(g,r)}</span></summary>
+   ${fs.map(f=>`<div class="frow"><div class="fq">${esc(f.name)}${f.hint?`<small>${esc(f.hint)}</small>`:''}</div>
+    <div class="seg" data-f="${f.id}">${f.opts.map(o=>`<button type="button" class="${r.obs[f.id]===o?'on':''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('')}</details>`;}).join('')
+  +`<div class="note" style="margin:4px 2px 12px">見えた所見だけ選びます。もう一度押すと未観察に戻ります。</div><div class="row nx"><button class="btn sub" data-step="info">← 資料</button><span class="sp2"></span><button class="btn nres" data-step="res">判定を見る →</button></div>`;
  const finals=KB.kilns.map(k=>[k.id,k.prov+' '+k.name]).concat([['outside','関東外(湖西・猿投など)'],['other','その他(備考に記入)'],['unknown','不明']]);
- return `<div class="cols"><div>
- <div class="card"><h2>資料情報</h2><div class="grid">
-  ${inp('site','遺跡名')}${sel('region','出土地域',regs().map(x=>[x.id,x.name]))}${inp('gun','郡(任意)')}${inp('area','調査次・地点')}${inp('feature','遺構')}${inp('no','遺物番号')}
-  ${sel('form','器種',FORMS.map(f=>[f,f]))}${inp('part','部位・残存')}
-  ${sel('period','推定時期',PERIODS.map(p=>[p.id,p.label]))}
-  ${inp('d1','口径(cm)','inputmode="decimal"')}${inp('d2','底径(cm)','inputmode="decimal"')}${inp('h','器高(cm)','inputmode="decimal"')}${inp('color','色調(自由記述)')}
- </div></div>
- <div class="card"><h2>観察</h2><div class="note">見えた所見だけ選びます。もう一度押すと未観察に戻ります。器種に合わない項目は表示されません。</div>${feats}</div>
- <div class="card"><h2>写真</h2><input type="file" id="ph" accept="image/*" multiple><div class="thumbs" id="thumbs">${thumbs(r)}</div></div>
- </div><div><div class="stick">
- <div class="card"><h2>候補産地</h2><div id="cands"></div></div>
+ const res=`<div class="card"><h2>候補産地</h2><div id="cands"></div></div>
  <div class="card"><h2>最終判定</h2><div class="grid">${sel('final','産地',finals)}${sel('conf','確度',CONF.map(c=>[c,c]))}${inp('by','判定者')}</div>
   <label class="f">備考・判定理由<textarea data-k="memo" rows="3">${esc(r.memo)}</textarea></label>
-  <div class="chk" style="margin-bottom:12px"><label><input type="checkbox" data-kc="usedDist" ${r.usedDist?'checked':''}> 最終判定の根拠に、年代・流通域を使った</label></div>
-  <div class="row"><button class="btn" data-act="save">保存</button><button class="btn sub" data-act="back">一覧へ</button><span class="sp"></span><button class="btn dan" data-act="del">削除</button></div></div>
- </div></div></div>`;
+  <div class="chk"><label><input type="checkbox" data-kc="usedDist" ${r.usedDist?'checked':''}> 最終判定の根拠に、年代・流通域を使った</label></div></div>`;
+ const title=[r.site,r.feature,r.no].filter(Boolean).join(' ')||'新しい資料';
+ return `<div class="ehead"><div class="et"><b id="etitle">${esc(title)}</b><span id="esub">${esc([r.form,period(r.period)?.label].filter(Boolean).join('・'))}</span></div>
+  <div class="steps">${STEPS.map(s=>`<button data-step="${s[0]}">${s[1]}${s[0]==='obs'?`<span id="obsn">${obsCount(r)?'('+obsCount(r)+')':''}</span>`:''}</button>`).join('')}</div>
+  <div id="strip" class="strip" data-step="res"></div></div>
+ <div class="cols"><div><section class="sp" data-step="info">${info}</section><section class="sp" data-step="obs">${obs}</section></div>
+ <div><div class="stick"><section class="sp" data-step="res">${res}</section></div></div></div>
+ <div class="bar"><button class="btn" data-act="save">保存</button><button class="btn sub" data-act="savenext">保存して次の資料</button><span class="sp2"></span>${S.list.some(x=>x.id===r.id)?'<button class="btn dan" data-act="del">削除</button>':''}</div>`;
 }
 const thumbs=r=>(r.photos||[]).map((p,i)=>`<div class="thumb"><img src="${p}" data-act="zoom" data-i="${i}" alt="写真${i+1}"><button data-act="rmph" data-i="${i}" aria-label="写真を削除">×</button></div>`).join('');
 
 function drawCands(){
  const r=S.cur, el=$('#cands'); if(!el)return;
- const res=evaluate(r), any=res.some(x=>x.hits.length);
- const ready=res.filter(x=>x.kiln.status!=='未整備');
- const shown=ready.filter(x=>x.cls!=='none');
- const nl=nextLooks(r,res);
- const un=KB.kilns.filter(k=>k.status==='未整備').map(k=>k.name), part=KB.kilns.filter(k=>k.status==='一部').map(k=>k.name);
- el.innerHTML=(any?shown.map(x=>`<div class="kc"><div class="t"><b>${esc(x.kiln.name)}</b><small class="note">${esc(x.kiln.prov)}</small><span class="tag c-${x.cls}">${CL[x.cls]}</span>${x.kiln.status==='一部'?'<small class="note">基準一部のみ</small>':''}</div>
-  <ul>${x.hits.map(h=>`<li class="w-${h.w}"><b>${WL[h.w]}</b> ${esc(h.text)} ${srcTag(h.src)}<br><small>${esc(h.note)}${h.cond?' ※'+esc(h.cond):''}</small></li>`).join('')}</ul>${refBlock(x.kiln,r)}</div>`).join('')
-  :'<div class="info">観察項目を選ぶと、候補産地と根拠がここに出ます。</div>')
- +(nl.length?`<div class="info"><b>次に見ると絞れる項目</b><br>${nl.slice(0,5).map(n=>esc(n.f.name)+'('+esc(n.kilns.join('・'))+')').join('、')}</div>`:'')
- +`<div class="warn">候補は出典で確認できた指標だけで出しています。${un.length?esc(un.join('・'))+'と関東外の産地は基準が未整備で、候補に出ません。':''}${part.length?esc(part.join('・'))+'は指標が一部しかありません。':''}有力・候補の判定は胎土・技法・器形だけで行い、流通域は参考表示です。</div>`
- +(()=>{const mh=mainHere(r);return r.period&&r.region?`<div class="info"><b>この時期にこの地域を主要流通域とする産地(参考)</b><br>${mh.length?esc(mh.map(k=>k.name).join('、')):'該当するデータがありません'}</div>`:'<div class="info">推定時期と出土地域を入れると、年代・流通域との整合を参考表示します。</div>';})();
+ const res=evaluate(r).filter(x=>x.kiln.status!=='未整備'), any=res.some(x=>x.hits.length);
+ const top=res.filter(x=>['strong','cand','mixed'].includes(x.cls)), low=res.filter(x=>x.cls==='low');
+ const nl=nextLooks(r,res), mh=mainHere(r);
+ const cnt=x=>['key','sup','weak','con'].map(w=>{const n=x.hits.filter(h=>h.w===w).length;return n?`<span class="s-${w}">${SYM[w]}${n}</span>`:'';}).join('');
+ const hit=h=>`<li class="w-${h.w}"><b>${WL[h.w]}</b> ${esc(h.text)} ${srcTag(h.src)}<br><small>${esc(h.note)}${h.cond?' ※'+esc(h.cond):''}</small></li>`;
+ const dtag=x=>{const d=distEval(x.kiln.id,r);return r.region&&['main','seen','out'].includes(d.s)?`<span class="dtag d-${d.s}">${DS[d.s].replace(/\(.*/,'')}</span>`:'';};
+ const openId=top.length?top[0].kiln.id:null;
+ el.innerHTML=(any?
+  top.map(x=>`<details class="kc" ${x.kiln.id===openId||x.cls==='strong'?'open':''}><summary><b>${esc(x.kiln.name)}</b><span class="tag c-${x.cls}">${CL[x.cls]}</span><span class="cnt">${cnt(x)}</span>${dtag(x)}${x.kiln.status==='一部'?'<small class="note">基準一部</small>':''}</summary>
+   <ul>${x.hits.map(hit).join('')}</ul>${refBlock(x.kiln,r)}
+   <button class="btn sub sm" data-act="setfinal" data-id="${x.kiln.id}">${esc(x.kiln.name)}を最終判定にする</button></details>`).join('')
+  +(top.length?'':'<div class="info">支持する所見のある産地がありません。</div>')
+  +(low.length?`<details class="kc lowbox"><summary><b>可能性が低い産地</b><span class="cnt">${low.length}</span></summary>${low.map(x=>`<div class="lowrow"><b>${esc(x.kiln.name)}</b> ${x.hits.map(h=>`<span class="s-${h.w}">${SYM[h.w]}</span>${esc(h.text)}`).join('、')}</div>`).join('')}</details>`:'')
+  :'<div class="info">②で所見を選ぶと、候補産地と根拠がここに出ます。</div>')
+ +(nl.length&&any?`<div class="info"><b>次に見ると絞れる項目</b><br>${nl.slice(0,5).map(n=>esc(n.f.name)).join('、')}</div>`:'')
+ +(r.period&&r.region?`<div class="info"><b>この時期にこの地域を主要流通域とする産地(参考)</b><br>${mh.length?esc(mh.map(k=>k.name).join('、')):'該当するデータがありません'}</div>`:'<div class="note" style="margin:6px 2px">推定時期と出土地域を入れると、年代・流通域との整合を参考表示します。</div>')
+ +`<details class="lim"><summary>この判定の限界</summary>候補は出典で確認できた指標だけで出しています。判定は胎土・技法・器形だけで行い、流通域は参考表示です。${esc(KB.kilns.filter(k=>k.status==='一部').map(k=>k.name).join('・'))}は指標が一部しかなく、関東外の産地は候補に出ません。</details>`;
+ const st=$('#strip');
+ if(st)st.innerHTML=top.length?top.slice(0,4).map(x=>`<span class="chip c-${x.cls}">${esc(x.kiln.name)} ${CL[x.cls]}</span>`).join('')+(top.length>4?`<span class="chip c-none">ほか${top.length-4}</span>`:''):'<span class="chip c-none">'+(any?'支持する所見のある産地なし':'所見を選ぶと候補が出ます')+'</span>';
+ updCounts();
 }
 
 /* ===== 基準データの表示と編集 ===== */
@@ -708,6 +781,9 @@ async function save(silent){const r=S.cur;if(!r)return;r.updated=new Date().toIS
 document.addEventListener('click',async e=>{
  const nb=e.target.closest('#nav button');if(nb){go(nb.dataset.tab);return;}
  if(e.target.closest('#ov')){$('#ov').style.display='none';return;}
+ const stp=e.target.closest('[data-step]');if(stp&&S.cur&&S.tab==='edit'&&!e.target.closest('.sp[data-step]')||stp&&stp.tagName==='BUTTON'){setStep(stp.dataset.step);return;}
+ const cb=e.target.closest('.chips button');
+ if(cb&&S.cur){const k=cb.parentElement.dataset.pick,v=cb.dataset.v;S.cur[k]=S.cur[k]===v?'':v;if(k==='form'){render();}else{document.querySelectorAll('.chips[data-pick="'+k+'"] button').forEach(b=>b.classList.toggle('on',S.cur[k]===b.dataset.v));drawCands();}const es=$('#esub');if(es)es.textContent=[S.cur.form,period(S.cur.period)?.label].filter(Boolean).join('・');return;}
  const sb=e.target.closest('.seg button');
  if(sb&&S.cur){const f=sb.parentElement.dataset.f,v=sb.dataset.v;if(S.cur.obs[f]===v)delete S.cur.obs[f];else S.cur.obs[f]=v;
   sb.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.cur.obs[f]===b.dataset.v));drawCands();return;}
@@ -715,9 +791,11 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('a'))return;
  if(await refAct(act,t))return;
  if(await kbAct(act,t))return;
- if(act==='new'){S.cur=newRec();go('edit');}
- else if(act==='open'){const r=S.list.find(x=>x.id===t.dataset.id);S.cur=JSON.parse(JSON.stringify(r));S.cur.obs=S.cur.obs||{};S.cur.photos=S.cur.photos||[];go('edit');}
- else if(act==='save'){await save();}
+ if(act==='new'){S.cur=carry(newRec(),lastRec());S.step='info';go('edit');}
+ else if(act==='savenext'){await save(true);S.cur=carry(newRec(),S.cur);S.step='info';go('edit');toast('保存しました。次の資料を入力できます');}
+ else if(act==='setfinal'){S.cur.final=t.dataset.id;const f=document.querySelector('[data-k=final]');if(f)f.value=S.cur.final;toast(finalName(S.cur.final)+'を最終判定に入れました');}
+ else if(act==='open'){const r=S.list.find(x=>x.id===t.dataset.id);S.cur=JSON.parse(JSON.stringify(r));S.cur.obs=S.cur.obs||{};S.cur.photos=S.cur.photos||[];S.step=S.cur.form?'obs':'info';go('edit');}
+ else if(act==='save'){await save();render();}
  else if(act==='back'){go('list');}
  else if(act==='del'){if(confirm('この資料の記録を削除しますか?')){await dbDel(S.cur.id);S.list=S.list.filter(x=>x.id!==S.cur.id);S.cur=null;go('list');toast('削除しました');}}
  else if(act==='zoom'){$('#ov img').src=S.cur.photos[+t.dataset.i];$('#ov').style.display='flex';}
@@ -732,7 +810,7 @@ document.addEventListener('input',e=>{
  const dr=e.target.dataset.dreg;if(dr&&D){D.regions=e.target.checked?[...D.regions,dr]:D.regions.filter(x=>x!==dr);return;}
  const df=e.target.dataset.dform;if(df&&D){D.forms=e.target.checked?[...D.forms,df]:D.forms.filter(x=>x!==df);return;}
  if(e.target.id==='q'){S.q=e.target.value;const pos=e.target.selectionStart;render();const q=$('#q');q.focus();q.setSelectionRange(pos,pos);return;}
- const k=e.target.dataset.k;if(k&&S.cur)S.cur[k]=e.target.value;
+ const k=e.target.dataset.k;if(k&&S.cur){S.cur[k]=e.target.value;if(['site','feature','no'].includes(k)){const et=$('#etitle');if(et)et.textContent=[S.cur.site,S.cur.feature,S.cur.no].filter(Boolean).join(' ')||'新しい資料';}}
 });
 document.addEventListener('change',async e=>{
  const k=e.target.dataset.k;
@@ -746,6 +824,7 @@ document.addEventListener('change',async e=>{
 });
 
 (async()=>{try{const k=await metaGet('kb');if(validKB(k)){KB=k;kbCustom=true;}S.list=await dbAll();}catch(e){toast('保存領域を開けません。記録は保存されません');}render();})();
+const setHH=()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');setHH();addEventListener('resize',setHH);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
