@@ -116,84 +116,160 @@ summary{cursor:pointer;padding:4px 0}
 <div id="toast"></div>
 <script>
 'use strict';
-const APP_VER='0.2.0';
+const APP_VER='0.3.0';
 
-/* ===== 基準データ(標準) ===== 産地別同定基準表(2026-11-26版)から、出典で確認できた指標だけをルール化 */
+/* ===== 基準データ(標準) =====
+   観察項目の構成は遠藤2026(出典22)の観察要素に合わせる:
+   ⅰ時期 / ⅱ調整技法(切り離し・整形・その他) / ⅲ器種・器形 / ⅳ胎土(含有物・焼成と色調・精緻さ) */
+const TSUKI=['坏','高台付坏','椀','皿','盤','双耳坏','コップ形坏'];
 const KB_DEFAULT={
- version:'2026-12-03a',
+ version:'2026-12-03b',
  kilns:[
+  {id:'niihari',name:'新治',prov:'常陸',from:675,to:900,status:'整備',period:'7世紀第4四半期〜9世紀第3四半期(第4四半期の段階設定もある)',src:[22,23]},
+  {id:'sanwa',name:'三和',prov:'下総',from:725,to:925,status:'整備',period:'9世紀第1〜第4四半期が確実。8世紀代の操業の可能性が指摘されている',src:[22,23]},
+  {id:'okada',name:'岡田郡窯',prov:'下総',from:700,to:900,status:'整備',period:'8世紀第1四半期〜9世紀後半(窯跡は未確認)',src:[22]},
+  {id:'horinouchi',name:'堀ノ内',prov:'常陸',from:725,to:875,status:'一部',period:'8世紀第2〜3四半期〜9世紀第3四半期',src:[22]},
+  {id:'konoha',name:'木葉下',prov:'常陸',status:'一部',period:'8世紀第1四半期以降に定量生産',src:[23]},
   {id:'hiki',name:'南比企',prov:'武蔵',from:500,to:950,status:'整備',period:'6世紀初頭〜10世紀前半',src:[4,5]},
   {id:'kaneko',name:'東金子',prov:'武蔵',from:740,to:1000,status:'整備',period:'8世紀半ば〜10世紀',src:[6]},
   {id:'sueno',name:'末野',prov:'武蔵',from:690,to:1000,status:'一部',period:'7世紀末〜10世紀(9世紀最盛)',src:[9]},
   {id:'tama',name:'南多摩',prov:'武蔵',from:700,to:1000,status:'一部',period:'8世紀前半〜半ばから10世紀ごろ',src:[5]},
-  {id:'niihari',name:'新治',prov:'常陸',from:690,to:900,status:'整備',period:'7世紀末〜9世紀末頃',src:[12]},
-  {id:'horinouchi',name:'堀ノ内',prov:'常陸',status:'整備',period:'8世紀中葉以前〜9世紀中葉(花見堂支群)',src:[1]},
   {id:'mashiko',name:'益子',prov:'下野',status:'一部',period:'未照合',src:[1]},
-  {id:'kozuke',name:'上野諸窯',prov:'上野',status:'一部',period:'未照合',src:[14]},
-  {id:'sanwa',name:'三和',prov:'下総',status:'未整備',period:'9世紀代に流通',src:[1]},
-  {id:'konoha',name:'木葉下',prov:'常陸',status:'未整備',period:'未照合',src:[1]}
+  {id:'mikamo',name:'三毳',prov:'下野',status:'一部',period:'未照合',src:[22]},
+  {id:'kozuke',name:'上野諸窯',prov:'上野',status:'一部',period:'未照合',src:[14]}
  ],
  features:[
-  {id:'shin',group:'胎土',name:'白色針状物質',hint:'海綿骨針の化石。器表・破断面に白い針状に見える',opts:['あり','なし']},
-  {id:'unmo',group:'胎土',name:'雲母',hint:'光を当てて角度を変えると光る粒',opts:['あり','なし']},
-  {id:'hen',group:'胎土',name:'片岩の粒',hint:'',opts:['あり','なし']},
-  {id:'haku',group:'胎土',name:'白色粒子',hint:'針状ではない白い粒',opts:['目立つ','目立たない']},
-  {id:'soji',group:'胎土',name:'素地の質',hint:'',opts:['緻密(きめ細かい)','細砂が多くざらつく','粗い']},
-  {id:'kata',group:'胎土',name:'焼き締まり',hint:'',opts:['硬質でつまる','普通','軟質']},
-  {id:'kiri',group:'成形・調整',name:'底部の切り離し',hint:'',forms:['坏','高台付坏','椀','皿'],opts:['ヘラ切り','回転糸切り','静止糸切り','不明瞭']},
-  {id:'teibu',group:'成形・調整',name:'底部の調整',hint:'',forms:['坏','高台付坏','椀','皿'],opts:['無調整','回転ヘラケズリ','手持ちヘラケズリ']},
-  {id:'katan',group:'成形・調整',name:'体部下端の調整',hint:'',forms:['坏','高台付坏','椀','皿'],opts:['無調整','回転ヘラケズリ','手持ちヘラケズリ']},
-  {id:'koen',group:'成形・調整',name:'口縁部の形',hint:'',forms:['坏','高台付坏','椀','皿'],opts:['外面が肥厚し内湾気味','外反する','直線的']},
-  {id:'tataki',group:'成形・調整',name:'外面の叩き目',hint:'',forms:['甕','壺'],opts:['同心円叩き','平行叩き','格子叩き','その他']}
+  {id:'kiri',group:'ⅱ 調整技法:切り離し',name:'底部の切り離し',hint:'',forms:TSUKI,opts:['回転ヘラ切り','回転糸切り','静止糸切り','不明瞭']},
+  {id:'teibu',group:'ⅱ 調整技法:整形',name:'底部の調整',hint:'',forms:TSUKI,opts:['回転ヘラケズリ','手持ちヘラケズリ','ナデ','無調整']},
+  {id:'katan',group:'ⅱ 調整技法:整形',name:'体部下端の調整',hint:'',forms:TSUKI,opts:['回転ヘラケズリ','手持ちヘラケズリ','ナデ','無調整']},
+  {id:'tsume',group:'ⅱ 調整技法:その他',name:'爪形痕',hint:'底部の回転ヘラケズリに伴って残る爪形の痕',forms:TSUKI,opts:['あり','なし']},
+  {id:'kado',group:'ⅱ 調整技法:その他',name:'体部下端の削りの角',hint:'体部下端に角がつくような削り方',forms:TSUKI,opts:['角を持つ','角を持たない']},
+  {id:'sakai',group:'ⅱ 調整技法:その他',name:'内面の底部と体部の境',hint:'',forms:TSUKI,opts:['明瞭','不明瞭']},
+  {id:'tataki',group:'ⅱ 調整技法:その他',name:'外面の叩き目',hint:'',forms:['甕','壺'],opts:['同心円叩き','平行叩き','格子叩き','その他']},
+  {id:'kodai',group:'ⅲ 器形',name:'高台付坏の形',hint:'',forms:['高台付坏'],opts:['深く椀状','浅い']},
+  {id:'futa',group:'ⅲ 器形',name:'蓋の器高',hint:'',forms:['蓋'],opts:['高い','低い']},
+  {id:'tsumami',group:'ⅲ 器形',name:'蓋のつまみ',hint:'',forms:['蓋'],opts:['偏平な擬宝珠状・ボタン状','その他']},
+  {id:'koen',group:'ⅲ 器形',name:'口縁部の形',hint:'',forms:TSUKI,opts:['外面が肥厚し内湾気味','外反する','直線的']},
+  {id:'unmo',group:'ⅳ 胎土:含有物',name:'白雲母',hint:'光る粒。高温焼成で白化して板状になったものも含める',opts:['多量','少量','なし']},
+  {id:'shin',group:'ⅳ 胎土:含有物',name:'白色針状物質(骨針)',hint:'海綿骨針の化石。白い針状に見える。高温で消失することがある',opts:['あり','なし']},
+  {id:'kimi',group:'ⅳ 胎土:含有物',name:'黄味がかった白色粒子',hint:'粉チーズのように脆く、触れると崩れそうな粒(パミス粒)',opts:['大きめ','細かい','なし']},
+  {id:'haku',group:'ⅳ 胎土:含有物',name:'白色粒子(黄味のないもの)',hint:'',opts:['角を持つ白色粒が多量','白色細粒','目立たない']},
+  {id:'tomei',group:'ⅳ 胎土:含有物',name:'透明粒子',hint:'',opts:['角を持つ透明粒が多量','含む','なし']},
+  {id:'kuro',group:'ⅳ 胎土:含有物',name:'黒色粒子',hint:'',opts:['多い','少量','なし']},
+  {id:'waki',group:'ⅳ 胎土:含有物',name:'黒色の湧出物',hint:'',opts:['あり','なし']},
+  {id:'chert',group:'ⅳ 胎土:含有物',name:'灰色チャート粒',hint:'丸みを帯びた灰色の粒',opts:['あり','なし']},
+  {id:'hen',group:'ⅳ 胎土:含有物',name:'片岩の粒',hint:'',opts:['あり','なし']},
+  {id:'reki',group:'ⅳ 胎土:含有物',name:'礫',hint:'',opts:['多い','少ない']},
+  {id:'kata',group:'ⅳ 胎土:焼成・色調',name:'焼成',hint:'',opts:['硬質','普通','軟質']},
+  {id:'iro',group:'ⅳ 胎土:焼成・色調',name:'色調',hint:'',opts:['青灰色','暗青灰色(断面が赤紫)','灰色','灰白色〜白色','橙色']},
+  {id:'soji',group:'ⅳ 胎土:精緻さ',name:'素地の精緻さ',hint:'',opts:['精緻','やや精緻','細砂が多くざらつく','粗い']}
  ],
- /* w: key=強い支持 / sup=支持 / weak=弱い矛盾 / con=矛盾。from,to はルールが当てはまる年代 */
+ /* w: key=強い支持 / sup=支持 / weak=弱い矛盾 / con=矛盾。from,to はルールが当てはまる年代(西暦) */
  rules:[
-  {f:'shin',v:'あり',k:['hiki'],w:'key',note:'南比企産の指標。土師器の胎土にも記載例があるので、技法と併せて判断する',src:[1,2,3,8]},
-  {f:'shin',v:'なし',k:['hiki'],w:'con',note:'素地が南比企に似ていても、白色針状物質を欠くものは産地不明とした報告例がある',src:[1]},
-  {f:'unmo',v:'あり',k:['niihari'],w:'key',note:'新治産の指標',src:[1,2]},
-  {f:'unmo',v:'あり',k:['horinouchi'],w:'con',note:'堀ノ内産は雲母を含まないとされる',src:[1]},
-  {f:'unmo',v:'なし',k:['niihari'],w:'con',note:'新治産の指標である雲母を欠く',src:[1,2]},
-  {f:'unmo',v:'なし',k:['horinouchi'],w:'sup',note:'堀ノ内産は雲母を含まないとされる',src:[1]},
+  // ⅱ 切り離し
+  {f:'kiri',v:'回転ヘラ切り',k:['niihari'],w:'sup',note:'新治は全時期を通じて回転ヘラ切り',src:[22]},
+  {f:'kiri',v:'回転ヘラ切り',k:['sanwa','horinouchi','okada'],w:'sup',note:'新治窯の技術系譜を引く',src:[22]},
+  {f:'kiri',v:'回転ヘラ切り',k:['mashiko'],w:'sup',note:'東関東の窯に特徴的',src:[1]},
+  {f:'kiri',v:'回転ヘラ切り',k:['hiki','kaneko','sueno','tama'],w:'con',from:800,to:900,note:'武蔵国内の窯では、少なくとも9世紀代にはほとんど採用されない',src:[1]},
+  {f:'kiri',v:'回転糸切り',k:['hiki','kaneko','sueno','tama'],w:'sup',note:'西関東・武蔵国内の窯は糸切りを特徴とする',src:[1]},
+  {f:'kiri',v:'回転糸切り',k:['niihari'],w:'weak',note:'新治ではわずか。小高村内段階(9世紀第1四半期)から出現する',src:[22]},
+  {f:'kiri',v:'回転糸切り',k:['sanwa'],w:'weak',from:725,to:875,note:'三和で回転糸切りが一部見られるのは江口長沖・堀崎段階(9世紀後葉)から',src:[22]},
+  {f:'kiri',v:'回転糸切り',k:['horinouchi'],w:'weak',note:'東関東の窯はヘラ切りが主体',src:[1]},
+  // ⅱ 整形
+  {f:'teibu',v:'回転ヘラケズリ',k:['niihari'],w:'sup',from:675,to:750,note:'新治は8世紀前半に回転ヘラケズリ主体から手持ちヘラケズリ主体へ移る',src:[22]},
+  {f:'teibu',v:'回転ヘラケズリ',k:['okada'],w:'sup',note:'坏底部と底部下端を回転ヘラケズリしたものが多い',src:[22]},
+  {f:'teibu',v:'回転ヘラケズリ',k:['horinouchi'],w:'sup',from:725,to:775,note:'花見堂Ⅰ期(8世紀中葉)。Ⅱ期との間に回転から手持ちへの変化がある',src:[22]},
+  {f:'teibu',v:'回転ヘラケズリ',k:['kaneko'],w:'sup',from:700,to:800,note:'8世紀中葉〜後半の東金子に例がある',src:[1]},
+  {f:'teibu',v:'手持ちヘラケズリ',k:['niihari'],w:'sup',from:725,to:900,note:'8世紀前半以降、手持ちヘラケズリが主体',src:[22]},
+  {f:'teibu',v:'手持ちヘラケズリ',k:['sanwa'],w:'sup',note:'回転ヘラ切り後、底部手持ちヘラケズリがほとんど',src:[22]},
+  {f:'teibu',v:'手持ちヘラケズリ',k:['horinouchi'],w:'sup',from:775,to:875,note:'花見堂Ⅱ期(8世紀末〜9世紀中葉)',src:[22]},
+  {f:'teibu',v:'手持ちヘラケズリ',k:['okada'],w:'sup',note:'手持ちヘラケズリもある',src:[22]},
+  {f:'teibu',v:'手持ちヘラケズリ',k:['kaneko'],w:'sup',from:700,to:800,note:'8世紀中葉〜後半の東金子に例がある',src:[1]},
+  {f:'teibu',v:'ナデ',k:['niihari'],w:'sup',from:725,to:825,note:'8世紀第2四半期〜9世紀第1四半期に、底部・体部下半ナデ調整のものが見られる',src:[22]},
+  {f:'teibu',v:'無調整',k:['niihari'],w:'sup',from:725,to:825,note:'8世紀第2四半期〜9世紀第1四半期に、底部未調整のものが見られる',src:[22]},
+  {f:'teibu',v:'無調整',k:['kaneko'],w:'sup',from:700,to:800,note:'8世紀中葉〜後半の東金子に回転糸切り無調整の例がある',src:[1]},
+  {f:'katan',v:'回転ヘラケズリ',k:['niihari'],w:'sup',from:675,to:750,note:'体部下端も回転ヘラケズリから手持ちヘラケズリへ移る',src:[22]},
+  {f:'katan',v:'回転ヘラケズリ',k:['okada'],w:'sup',note:'底部下端を回転ヘラケズリしたものが多い',src:[22]},
+  {f:'katan',v:'手持ちヘラケズリ',k:['niihari'],w:'sup',from:725,to:900,note:'東城寺寄居前A段階に体部下端の手持ちヘラケズリが定着する',src:[22]},
+  {f:'katan',v:'手持ちヘラケズリ',k:['sanwa'],w:'sup',note:'体部下端手持ちヘラケズリがほとんど。時期が下ると幅が広くなる',src:[22]},
+  {f:'katan',v:'手持ちヘラケズリ',k:['horinouchi','mashiko'],w:'sup',note:'東関東の坏の特徴',src:[1]},
+  {f:'katan',v:'手持ちヘラケズリ',k:['hiki','kaneko','sueno','tama'],w:'con',from:800,to:900,note:'武蔵国内の窯では、少なくとも9世紀代にはほとんど採用されない',src:[1]},
+  {f:'katan',v:'ナデ',k:['niihari'],w:'sup',from:725,to:825,note:'8世紀第2四半期〜9世紀第1四半期に、体部下半ナデ調整のものが見られる',src:[22]},
+  // ⅱ その他
+  {f:'tsume',v:'あり',k:['okada'],w:'sup',note:'岡田郡窯は底部回転ヘラケズリで爪形痕が残る。松本2013の常陸B1類とも共通',src:[22]},
+  {f:'kado',v:'角を持つ',k:['sanwa','horinouchi'],w:'sup',note:'三和・堀ノ内では体部下端に角を持つような削り方がなされる傾向がある',src:[22]},
+  {f:'sakai',v:'不明瞭',k:['sanwa'],w:'sup',note:'三和の坏は内面の底部と体部の境が明瞭に調整されていない',src:[22]},
+  {f:'tataki',v:'同心円叩き',k:['niihari'],w:'sup',note:'新治産の甕に例がある。白雲母の有無と併せて判断する',src:[1,22]},
+  {f:'tataki',v:'平行叩き',k:['niihari'],w:'sup',note:'新治産の甕に例がある。白雲母の有無と併せて判断する',src:[1]},
+  // ⅲ 器種・器形
+  {f:'_form',v:'双耳坏',k:['sanwa','okada'],w:'sup',note:'双耳坏が認められる',src:[22]},
+  {f:'_form',v:'コップ形坏',k:['okada'],w:'sup',note:'コップ形坏の存在が特徴的。松本2013の常陸B1類と一致',src:[22]},
+  {f:'_form',v:'羽釜',k:['kozuke'],w:'sup',note:'須恵器系の羽釜は9世紀末〜10世紀初頭に上野で成立(吉井型・乗附型・月夜野型)',src:[14]},
+  {f:'kodai',v:'深く椀状',k:['sanwa'],w:'sup',note:'三和の高台付坏は深みがあり椀状で、益子窯に近い器形',src:[22]},
+  {f:'kodai',v:'深く椀状',k:['mashiko'],w:'sup',note:'三和の高台付坏が「益子窯に近い」とされることによる',src:[22]},
+  {f:'futa',v:'高い',k:['sanwa'],w:'sup',note:'三和は蓋の器高が高い',src:[22]},
+  {f:'tsumami',v:'偏平な擬宝珠状・ボタン状',k:['niihari'],w:'sup',note:'新治の坏蓋のつまみ',src:[22]},
+  {f:'koen',v:'外面が肥厚し内湾気味',k:['horinouchi'],w:'sup',note:'堀ノ内産に多い形態とされる',src:[1]},
+  // ⅳ 含有物
+  {f:'unmo',v:'多量',k:['niihari'],w:'key',note:'新治A類。白雲母を多量に含むことが最大の特徴',src:[22,23]},
+  {f:'unmo',v:'少量',k:['niihari'],w:'sup',note:'新治B類は白雲母が少量、または見られない',src:[22,23]},
+  {f:'unmo',v:'なし',k:['niihari'],w:'weak',note:'新治B類の可能性は残る。角を持つ白色粒・透明粒の量で判断する',src:[22,23]},
+  {f:'unmo',v:'多量',k:['okada','horinouchi'],w:'con',note:'岡田(上谷田A〜C類)は雲母を含まない。堀ノ内も雲母を含まないとされる',src:[22,1]},
+  {f:'unmo',v:'少量',k:['okada','horinouchi'],w:'con',note:'岡田(上谷田A〜C類)は雲母を含まない。堀ノ内も雲母を含まないとされる',src:[22,1]},
+  {f:'shin',v:'あり',k:['hiki'],w:'key',note:'南比企A類。南比企窯に特有',src:[22,1,2]},
+  {f:'shin',v:'あり',k:['konoha'],w:'sup',note:'木葉下・大渕は海綿骨針を少量含む',src:[23]},
+  {f:'shin',v:'なし',k:['hiki'],w:'weak',note:'南比企B類(高温で消失し、ほとんど、または全く含まない)の可能性は残る',src:[22]},
+  {f:'kimi',v:'大きめ',k:['sanwa'],w:'key',note:'三和A類(還元焔)・B類(酸化焔)。三和の最大の特徴',src:[22,23]},
+  {f:'kimi',v:'細かい',k:['sanwa'],w:'sup',note:'三和C類。胎土がやや精緻で、8世紀代の三和窯の可能性が考えられる',src:[22]},
+  {f:'kimi',v:'なし',k:['sanwa'],w:'con',note:'三和の最大の特徴である黄味がかった白色粒子を欠く',src:[22]},
+  {f:'haku',v:'角を持つ白色粒が多量',k:['niihari'],w:'sup',note:'新治A・B類に共通',src:[22,23]},
+  {f:'haku',v:'角を持つ白色粒が多量',k:['konoha'],w:'sup',note:'木葉下・大渕は角を持つ白色砂礫を含む',src:[23]},
+  {f:'haku',v:'白色細粒',k:['okada'],w:'sup',note:'岡田A・B類は白色細粒と透明粒子を含む',src:[22]},
+  {f:'haku',v:'目立たない',k:['horinouchi'],w:'sup',note:'白色(半透明)粒子を少量含むものもあるが精練されている(赤井1998)',src:[22]},
+  {f:'tomei',v:'角を持つ透明粒が多量',k:['niihari'],w:'sup',note:'新治A・B類に共通',src:[22,23]},
+  {f:'tomei',v:'含む',k:['okada'],w:'sup',note:'岡田A・B類は白色細粒と透明粒子を含む',src:[22]},
+  {f:'tomei',v:'含む',k:['sanwa'],w:'sup',note:'三和はパミス粒多量に加えて透明粒を含む',src:[23]},
+  {f:'tomei',v:'含む',k:['konoha'],w:'sup',note:'木葉下・大渕は角を持つ透明砂粒を少量含む',src:[23]},
+  {f:'kuro',v:'多い',k:['okada'],w:'sup',note:'岡田C類。全体に白色で白色細粒が少なく黒色粒子が多い。三毳窯産と識別困難',src:[22]},
+  {f:'kuro',v:'多い',k:['mikamo'],w:'sup',note:'岡田C類と類似し、識別が困難とされる',src:[22]},
+  {f:'waki',v:'あり',k:['horinouchi'],w:'sup',note:'黒色の湧出物が確認されるものが一定量ある(赤井1998)',src:[22]},
+  {f:'chert',v:'あり',k:['konoha'],w:'sup',note:'木葉下・大渕は丸みを帯びた灰色チャート粒を少量含む',src:[23]},
   {f:'hen',v:'あり',k:['sueno'],w:'key',note:'末野産の指標。同様の地質をもつ他産地との区別は未照合',src:[2]},
   {f:'hen',v:'なし',k:['sueno'],w:'weak',note:'末野産の指標を欠く。片岩粒の少ない個体があるかは未照合',src:[2]},
-  {f:'haku',v:'目立つ',k:['horinouchi'],w:'sup',note:'1例の所見に基づく',src:[1]},
-  {f:'soji',v:'緻密(きめ細かい)',k:['horinouchi'],w:'sup',note:'緻密な素地とされる(1例の所見)',src:[1]},
-  {f:'soji',v:'緻密(きめ細かい)',k:['kaneko'],w:'sup',note:'前内出窯に似たきめ細かい素地の報告がある',src:[1]},
+  {f:'reki',v:'多い',k:['horinouchi'],w:'sup',note:'堀ノ内B類。A類に似るが礫が多い',src:[22]},
+  // ⅳ 焼成・色調
+  {f:'kata',v:'硬質',k:['horinouchi'],w:'sup',note:'堀ノ内A類。焼成はかなり硬質',src:[22]},
+  {f:'kata',v:'硬質',k:['okada'],w:'sup',note:'岡田A類。焼成が非常に精良',src:[22]},
+  {f:'kata',v:'硬質',k:['kaneko'],w:'sup',note:'硬質でつまった素地を「東金子的」とする所見がある',src:[1]},
+  {f:'kata',v:'軟質',k:['sanwa'],w:'sup',from:850,to:925,note:'三和は9世紀後葉から軟質で、土師器との判別が難しいものも出る',src:[22]},
+  {f:'iro',v:'青灰色',k:['horinouchi'],w:'sup',note:'青灰色を呈するものが一定量ある',src:[22]},
+  {f:'iro',v:'暗青灰色(断面が赤紫)',k:['okada'],w:'sup',note:'酸化焔で焼成してから強い還元を掛けた精良な製品',src:[22]},
+  {f:'iro',v:'灰白色〜白色',k:['okada'],w:'sup',note:'岡田C類は全体に白色。上谷田C類の焼成色調は灰白色',src:[22]},
+  {f:'iro',v:'灰白色〜白色',k:['mikamo'],w:'sup',note:'岡田C類と類似し、識別が困難とされる',src:[22]},
+  {f:'iro',v:'橙色',k:['sanwa'],w:'sup',from:850,to:925,note:'三和B類(酸化焔)。9世紀後葉から橙色を呈するものが出る',src:[22]},
+  // ⅳ 精緻さ
+  {f:'soji',v:'精緻',k:['horinouchi'],w:'sup',note:'堀ノ内A類。胎土が精緻で焼成が硬質',src:[22]},
+  {f:'soji',v:'精緻',k:['okada'],w:'sup',note:'岡田A類',src:[22]},
+  {f:'soji',v:'精緻',k:['kaneko'],w:'sup',note:'前内出窯に似たきめ細かい素地の報告がある',src:[1]},
+  {f:'soji',v:'やや精緻',k:['sanwa'],w:'sup',note:'三和C類',src:[22]},
   {f:'soji',v:'細砂が多くざらつく',k:['kaneko'],w:'sup',note:'細かい砂粒を多く含みややざらつく素地の報告がある',src:[1]},
-  {f:'soji',v:'粗い',k:['hiki'],w:'sup',note:'粗い素地は南比企に似るとされる。白色針状物質の有無と併せて判断する',src:[1]},
-  {f:'kata',v:'硬質でつまる',k:['kaneko'],w:'sup',note:'硬質でつまった素地を「東金子的」とする所見がある',src:[1]},
-  {f:'kata',v:'硬質でつまる',k:['horinouchi'],w:'sup',note:'堅緻な焼成とされる(1例の所見)',src:[1]},
-  {f:'kiri',v:'ヘラ切り',k:['niihari','horinouchi','mashiko'],w:'sup',note:'東関東の窯に特徴的。新治では普遍的',src:[1]},
-  {f:'kiri',v:'ヘラ切り',k:['hiki','kaneko','sueno','tama'],w:'con',from:800,to:900,note:'武蔵国内の窯では、少なくとも9世紀代にはほとんど採用されない',src:[1]},
-  {f:'kiri',v:'回転糸切り',k:['hiki','kaneko','sueno','tama'],w:'sup',note:'西関東・武蔵国内の窯は糸切りを特徴とする',src:[1]},
-  {f:'kiri',v:'回転糸切り',k:['niihari','horinouchi'],w:'weak',note:'東関東の窯はヘラ切りが主体',src:[1]},
-  {f:'teibu',v:'手持ちヘラケズリ',k:['niihari','horinouchi'],w:'sup',note:'ヘラ切り後に手持ちヘラケズリを施す',src:[1]},
-  {f:'teibu',v:'手持ちヘラケズリ',k:['kaneko'],w:'sup',from:700,to:800,note:'8世紀中葉〜後半の東金子に例がある',src:[1]},
-  {f:'teibu',v:'回転ヘラケズリ',k:['kaneko'],w:'sup',from:700,to:800,note:'8世紀中葉〜後半の東金子に例がある',src:[1]},
-  {f:'teibu',v:'無調整',k:['kaneko'],w:'sup',from:700,to:800,note:'8世紀中葉〜後半の東金子に回転糸切り無調整の例がある',src:[1]},
-  {f:'katan',v:'手持ちヘラケズリ',k:['niihari','horinouchi','mashiko'],w:'sup',note:'東関東の坏の特徴',src:[1]},
-  {f:'katan',v:'手持ちヘラケズリ',k:['hiki','kaneko','sueno','tama'],w:'con',from:800,to:900,note:'武蔵国内の窯では、少なくとも9世紀代にはほとんど採用されない',src:[1]},
-  {f:'koen',v:'外面が肥厚し内湾気味',k:['horinouchi'],w:'sup',note:'堀ノ内産に多い形態とされる',src:[1]},
-  {f:'tataki',v:'同心円叩き',k:['niihari'],w:'sup',note:'新治産の甕に例がある。雲母の有無と併せて判断する',src:[1]},
-  {f:'tataki',v:'平行叩き',k:['niihari'],w:'sup',note:'新治産の甕に例がある。雲母の有無と併せて判断する',src:[1]},
-  {f:'_form',v:'羽釜',k:['kozuke'],w:'sup',note:'須恵器系の羽釜は9世紀末〜10世紀初頭に上野で成立(吉井型・乗附型・月夜野型)',src:[14]}
+  {f:'soji',v:'粗い',k:['hiki'],w:'sup',note:'粗い素地は南比企に似るとされる。白色針状物質の有無と併せて判断する',src:[1]}
  ],
  sources:[
   {no:1,t:'「向原遺跡38号住居跡出土土器をめぐって」(全国遺跡報告総覧 article 3926)',u:'https://sitereports.nabunken.go.jp/ja/article/3926/pdf_page'},
   {no:2,t:'春日部市郷土資料館「須恵器生産地別の特徴」2017',u:'https://schit.net/kasukabe/center/blogs/blog_entries/view/220/b1ea8eaa802a4419629ccf9d021ecc1e?frame_id=1412'},
-  {no:3,t:'Wikipedia英語版 Minamihiki Kiln Site',u:'https://en.wikipedia.org/wiki/Minamihiki_Kiln_Site'},
   {no:4,t:'鳩山町による南比企窯跡群の概要(全国遺跡報告総覧 article 14788)',u:'https://sitereports.nabunken.go.jp/ja/article/14788/pdf_page'},
   {no:5,t:'神奈川県 考古学講座資料「古代相模の須恵器と流通」',u:'https://www.pref.kanagawa.jp/documents/8040/r4kouza5.pdf'},
   {no:6,t:'入間市「いるま・こども郷土資料 No.41 東金子窯跡群」',u:'https://www.city.iruma.saitama.jp/material/files/group/87/sin41-45.pdf'},
-  {no:8,t:'横浜市 発掘調査報告(写真図版・付編)',u:'https://www.city.yokohama.lg.jp/kurashi/kyodo-manabi/bunkazai/bunya12000.files/0044_20250520.pdf'},
   {no:9,t:'『日本歴史地名大系』「末野窯跡群」(コトバンク)',u:'https://kotobank.jp/word/%E6%9C%AB%E9%87%8E%E7%AA%AF%E8%B7%A1%E7%BE%A4-3038716'},
-  {no:12,t:'土浦市「土浦の考古学 No.16 土浦の須恵器生産」2018',u:'https://www.city.tsuchiura.lg.jp/data/doc/1549414155_doc_45_0.pdf'},
-  {no:14,t:'桜岡正信「月夜野型羽釜の生産と流通」(全国遺跡報告総覧 article 20156)',u:'https://sitereports.nabunken.go.jp/en/article/20156/pdf_page'}
+  {no:14,t:'桜岡正信「月夜野型羽釜の生産と流通」(全国遺跡報告総覧 article 20156)',u:'https://sitereports.nabunken.go.jp/en/article/20156/pdf_page'},
+  {no:22,t:'遠藤知成 2026「第5章 総括 第3〜5節」『東の門西の門城跡(第7次)』古河市埋蔵文化財調査報告書第35集、pp.293–315',u:''},
+  {no:23,t:'赤井博之・佐々木義則 2006「茨城県における須恵器の流通 供膳器を中心とした須恵器の肉眼観察による産地同定と今後の課題」『婆良岐考古』第28号、pp.93–',u:''}
  ]
 };
 
-const PERIODS=[{id:'8a',label:'8世紀前半',from:700,to:750},{id:'8b',label:'8世紀後半',from:750,to:800},{id:'9a',label:'9世紀前半',from:800,to:850},{id:'9b',label:'9世紀後半',from:850,to:900},{id:'10a',label:'10世紀前半',from:900,to:950},{id:'10b',label:'10世紀後半',from:950,to:1000}];
-const FORMS=['坏','高台付坏','椀','皿','蓋','壺','甕','鉢','瓶','羽釜','その他'];
+const PERIODS=[7,8,9,10].flatMap(c=>[1,2,3,4].map(q=>({id:c+'-'+q,label:c+'世紀第'+q+'四半期',from:(c-1)*100+(q-1)*25,to:(c-1)*100+q*25}))).filter(p=>p.from>=675);
+const FORMS=['坏','高台付坏','椀','皿','盤','双耳坏','コップ形坏','蓋','壺','甕','鉢','瓶','羽釜','その他'];
 const CONF=['確実','ほぼ確実','可能性あり','不明'];
 const WL={key:'強い支持',sup:'支持',weak:'弱い矛盾',con:'矛盾'};
 const CL={strong:'有力',cand:'候補',mixed:'要検討',low:'可能性低い',none:'判断材料なし'};
@@ -307,7 +383,7 @@ function vEdit(){
   ${inp('site','遺跡名')}${inp('area','調査次・地点')}${inp('feature','遺構')}${inp('no','遺物番号')}
   ${sel('form','器種',FORMS.map(f=>[f,f]))}${inp('part','部位・残存')}
   ${sel('period','推定時期',PERIODS.map(p=>[p.id,p.label]))}
-  ${inp('d1','口径(cm)','inputmode="decimal"')}${inp('d2','底径(cm)','inputmode="decimal"')}${inp('h','器高(cm)','inputmode="decimal"')}${inp('color','色調')}
+  ${inp('d1','口径(cm)','inputmode="decimal"')}${inp('d2','底径(cm)','inputmode="decimal"')}${inp('h','器高(cm)','inputmode="decimal"')}${inp('color','色調(自由記述)')}
  </div></div>
  <div class="card"><h2>観察</h2><div class="note">見えた所見だけ選びます。もう一度押すと未観察に戻ります。器種に合わない項目は表示されません。</div>${feats}</div>
  <div class="card"><h2>写真</h2><input type="file" id="ph" accept="image/*" multiple><div class="thumbs" id="thumbs">${thumbs(r)}</div></div>
@@ -470,7 +546,7 @@ function dl(name,text,type){const a=document.createElement('a');a.href=URL.creat
 const stamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes());};
 function toCSV(){
  const fs=KB.features;
- const head=['遺跡名','調査次・地点','遺構','遺物番号','器種','部位・残存','推定時期','口径','底径','器高','色調',...fs.map(f=>f.name),'アプリ候補(有力・候補)','最終判定','確度','判定者','備考','更新日','基準データ版'];
+ const head=['遺跡名','調査次・地点','遺構','遺物番号','器種','部位・残存','推定時期','口径','底径','器高','色調(自由記述)',...fs.map(f=>f.name),'アプリ候補(有力・候補)','最終判定','確度','判定者','備考','更新日','基準データ版'];
  const cell=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
  const lines=[head].concat(S.list.map(r=>{
   const c=evaluate(r).filter(x=>x.kiln.status!=='未整備'&&(x.cls==='strong'||x.cls==='cand')).map(x=>x.kiln.name+'('+CL[x.cls]+')').join('、');
