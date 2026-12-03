@@ -1,5 +1,5 @@
 // 通信優先(待ち時間の上限5秒)。つながらないときは保存済みの版で開く
-const CACHE = 'sue-sanchi-v1';
+const CACHE = 'sue-sanchi-v2';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

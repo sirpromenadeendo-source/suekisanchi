@@ -75,6 +75,29 @@ th{color:var(--sub);font-size:12.5px;white-space:nowrap}
 #ov img{max-width:96vw;max-height:96vh}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2733;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;display:none;z-index:60}
 a{color:var(--navy)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;font-weight:700;margin:10px 0}
+.legend span:nth-child(n+5){font-weight:400;color:var(--sub)}
+.mx{font-size:13.5px}
+.mx th,.mx td{border:1px solid var(--line);text-align:center;padding:4px 6px;vertical-align:middle}
+.mx .st{text-align:left;position:sticky;left:0;background:#fff;min-width:150px;z-index:1}
+.mx .kh{cursor:pointer;min-width:66px;color:var(--navy-d);font-size:13.5px;white-space:nowrap}
+.mx .kh small{display:block;font-weight:400;color:var(--sub);font-size:11px}
+.mx .mc{cursor:pointer;min-width:58px;height:44px;font-size:19px;font-weight:700}
+.mx .mc:active,.pick tr[data-act]:active{background:var(--bb)}
+.mx .fr td{background:var(--nb);cursor:pointer}
+.mx sup,.legend sup{font-size:9px;font-weight:400;color:var(--sub)}
+.pick tr[data-act]{cursor:pointer}
+.ed{font-size:12px;color:var(--navy);margin-left:10px;text-decoration:underline}
+.s-key{color:var(--g)}.s-sup{color:var(--b)}.s-weak{color:var(--a)}.s-con{color:var(--r)}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:40;overflow:auto;padding:24px 12px}
+.dbox{background:#fff;border-radius:12px;padding:18px;width:100%;max-width:700px}
+.dbox h2{font-size:17px;margin:0 0 8px;color:var(--navy-d)}
+.dbox h3{font-size:14px;margin:14px 0 6px;color:var(--sub)}
+.rr{border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0}
+.chk{display:flex;flex-wrap:wrap;gap:6px 16px}
+.chk label{display:flex;align-items:center;gap:6px;min-height:36px}
+.chk input{width:20px;height:20px}
+summary{cursor:pointer;padding:4px 0}
 </style>
 </head>
 <body>
@@ -89,10 +112,11 @@ a{color:var(--navy)}
 </header>
 <main id="app"></main>
 <div id="ov"><img alt=""></div>
+<div id="dlg"></div>
 <div id="toast"></div>
 <script>
 'use strict';
-const APP_VER='0.1.0';
+const APP_VER='0.2.0';
 
 /* ===== 基準データ(標準) ===== 産地別同定基準表(2026-11-26版)から、出典で確認できた指標だけをルール化 */
 const KB_DEFAULT={
@@ -246,7 +270,7 @@ function newRec(){return{id:'r'+Date.now().toString(36)+Math.random().toString(3
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2200);}
 function go(tab){S.tab=tab;render();window.scrollTo(0,0);}
 function render(){
- $('#ver').textContent='v'+APP_VER+' / 基準データ '+KB.version+(kbCustom?'(読込)':'');
+ $('#ver').textContent='v'+APP_VER+' / 基準データ '+KB.version+(kbCustom?'(変更あり)':'');
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
  const a=$('#app');
  a.innerHTML=({list:vList,edit:vEdit,kb:vKB,io:vIO})[S.tab]();
@@ -310,18 +334,135 @@ function drawCands(){
  +`<div class="warn">候補は出典で確認できた指標だけで出しています。${un.length?esc(un.join('・'))+'と関東外の産地は基準が未整備で、候補に出ません。':''}${part.length?esc(part.join('・'))+'は指標が一部しかありません。':''}出土地は採点に使っていません。</div>`;
 }
 
+/* ===== 基準データの表示と編集 ===== */
+let D=null;
+const SYM={key:'◎',sup:'○',weak:'△',con:'×'};
+const STATUS=['整備','一部','未整備'];
+const clone=o=>JSON.parse(JSON.stringify(o));
+const allFeats=()=>KB.features.concat([{id:'_form',name:'器種',opts:FORMS,fixed:true}]);
+const cellRules=(f,v,k)=>KB.rules.filter(r=>r.f===f&&r.v===v&&r.k.includes(k));
+function kbMut(){
+ if(KB===KB_DEFAULT)KB=clone(KB);
+ KB.base=KB.base||KB.version;
+ KB.rules=KB.rules.flatMap(r=>r.k.length>1?r.k.map(k=>({...r,k:[k],src:[...(r.src||[])]})):[r]);
+}
+async function kbCommit(msg){KB.version=KB.base+'+編集'+stamp();kbCustom=true;await metaPut('kb',KB);D=null;drawDlg();render();toast(msg||'基準データを更新しました');}
+
 function vKB(){
- return `<div class="card"><h2>産地</h2><div class="tw"><table><tr><th>国</th><th>窯跡群</th><th>操業時期</th><th>基準の整備</th><th>ルール数</th></tr>
- ${KB.kilns.map(k=>`<tr><td>${esc(k.prov)}</td><td>${esc(k.name)}</td><td>${esc(k.period)} ${srcTag(k.src)}</td><td>${esc(k.status)}</td><td>${KB.rules.filter(r=>r.k.includes(k.id)).length}</td></tr>`).join('')}</table></div></div>
- <div class="card"><h2>判定ルール</h2><div class="tw"><table><tr><th>観察項目</th><th>所見</th><th>産地</th><th>重み</th><th>年代条件</th><th>根拠</th></tr>
- ${KB.rules.map(r=>`<tr><td>${esc(r.f==='_form'?'器種':feat(r.f)?.name)}</td><td>${esc(r.v)}</td><td>${esc(r.k.map(k=>kiln(k)?.name).join('・'))}</td><td>${WL[r.w]}</td><td>${r.from!=null?r.from+'〜'+r.to+'年':''}</td><td>${esc(r.note)} ${srcTag(r.src)}</td></tr>`).join('')}</table></div></div>
- <div class="card"><h2>出典</h2><div class="tw"><table>${KB.sources.map(s=>`<tr><td>[${s.no}]</td><td>${s.u?`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a>`:esc(s.t)}</td></tr>`).join('')}</table></div></div>`;
+ const ks=KB.kilns;
+ const head=`<tr><th class="st">観察項目・所見</th>${ks.map(k=>`<th class="kh" data-act="kbkiln" data-id="${k.id}">${esc(k.name)}<small>${esc(k.prov||'')}・${esc(k.status||'')}</small></th>`).join('')}</tr>`;
+ const body=allFeats().map(f=>`<tr class="fr"><td class="st" colspan="${ks.length+1}" ${f.fixed?'':`data-act="kbfeat" data-id="${f.id}"`}><b>${esc(f.name)}</b>${f.forms&&f.forms.length?` <small class="note">${esc(f.forms.join('・'))}のみ</small>`:''}${f.fixed?'':'<span class="ed">編集</span>'}</td></tr>`
+  +f.opts.map(o=>`<tr><td class="st">${esc(o)}</td>${ks.map(k=>`<td class="mc" data-act="kbcell" data-f="${f.id}" data-v="${esc(o)}" data-k="${k.id}">${cellRules(f.id,o,k.id).map(r=>`<span class="s-${r.w}">${SYM[r.w]}${r.from!=null?'<sup>年</sup>':''}</span>`).join('')}</td>`).join('')}</tr>`).join('')).join('');
+ return `<div class="card"><h2>判定基準の一覧</h2>
+ <div class="note">縦が所見、横が産地です。マスを押すと、その所見でその産地をどう評価するかを変えられます。産地名や観察項目名を押すと、名前・選択肢・操業年を変えられます。</div>
+ <div class="legend"><span class="s-key">◎ 強い支持</span><span class="s-sup">○ 支持</span><span class="s-weak">△ 弱い矛盾</span><span class="s-con">× 矛盾</span><span>空欄 評価に使わない</span><span><sup>年</sup> 年代条件つき</span></div>
+ <div class="tw"><table class="mx">${head}${body}</table></div>
+ <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbkiln" data-id="">+ 産地を追加</button><button class="btn sub" data-act="kbfeat" data-id="">+ 観察項目を追加</button>${kbCustom?'<span class="sp"></span><button class="btn dan" data-act="kbreset">標準に戻す</button>':''}</div></div>
+ <div class="card"><h2>産地</h2><div class="note">操業年は、資料の推定時期が外れたときに「矛盾」を出すために使います。行を押すと編集できます。</div><div class="tw"><table class="pick"><tr><th>国</th><th>窯跡群</th><th>操業時期(表示用)</th><th>操業年(判定用)</th><th>基準の整備</th><th>ルール数</th></tr>
+ ${ks.map(k=>`<tr data-act="kbkiln" data-id="${k.id}"><td>${esc(k.prov)}</td><td><b>${esc(k.name)}</b></td><td>${esc(k.period)}</td><td>${k.from!=null?k.from+'〜'+k.to+'年':'なし'}</td><td>${esc(k.status)}</td><td>${KB.rules.filter(r=>r.k.includes(k.id)).length}</td></tr>`).join('')}</table></div></div>
+ <div class="card"><h2>出典</h2><div class="note">行を押すと編集できます。</div><div class="tw"><table class="pick">${KB.sources.map(s=>`<tr data-act="kbsrc" data-no="${s.no}"><td>[${s.no}]</td><td>${esc(s.t)}${s.u?` <a href="${esc(s.u)}" target="_blank" rel="noopener">開く</a>`:''}</td></tr>`).join('')}</table></div>
+ <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbsrc" data-no="">+ 出典を追加</button></div></div>
+ <div class="card"><details><summary><b>判定ルールを文章で見る(${KB.rules.reduce((n,r)=>n+r.k.length,0)}件)</b></summary><div class="tw"><table class="pick"><tr><th>観察項目</th><th>所見</th><th>産地</th><th>評価</th><th>年代条件</th><th>根拠</th></tr>
+ ${KB.rules.flatMap(r=>r.k.map(k=>`<tr data-act="kbcell" data-f="${r.f}" data-v="${esc(r.v)}" data-k="${k}"><td>${esc(allFeats().find(f=>f.id===r.f)?.name)}</td><td>${esc(r.v)}</td><td>${esc(kiln(k)?.name)}</td><td class="s-${r.w}">${SYM[r.w]} ${WL[r.w]}</td><td>${r.from!=null?r.from+'〜'+r.to+'年':''}</td><td>${esc(r.note)} ${srcTag(r.src)}</td></tr>`)).join('')}</table></div></details></div>`;
+}
+
+const dIn=(k,l,v,x='')=>`<label class="f">${l}<input data-dk="${k}" value="${esc(v??'')}" ${x}></label>`;
+function drawDlg(){
+ const el=$('#dlg');if(!D){el.style.display='none';el.innerHTML='';return;}
+ el.style.display='flex';
+ el.innerHTML=`<div class="dbox">${({cell:dCell,kiln:dKiln,feat:dFeat,src:dSrc})[D.type]()}
+ <div class="row" style="margin-top:14px"><button class="btn" data-act="dsave">保存</button><button class="btn sub" data-act="dcancel">やめる</button><span class="sp"></span>${D.canDel?'<button class="btn dan" data-act="ddel">削除</button>':''}</div></div>`;
+}
+function dCell(){
+ const f=allFeats().find(x=>x.id===D.f);
+ return `<h2>${esc(kiln(D.k).name)} × ${esc(f.name)}:${esc(D.v)}</h2>
+ <div class="note">この所見が見えたとき、この産地をどう評価するかを決めます。年代を空欄にすると全時期に当てはめます。</div>
+ ${D.rows.length?'':'<div class="info" style="margin-top:10px">いまは評価に使っていません。</div>'}
+ ${D.rows.map((r,i)=>`<div class="rr"><div class="grid">
+  <label class="f">評価<select data-dk="w" data-di="${i}">${Object.keys(WL).map(w=>`<option value="${w}" ${r.w===w?'selected':''}>${SYM[w]} ${WL[w]}</option>`).join('')}</select></label>
+  <label class="f">年代(西暦・から)<input data-dk="from" data-di="${i}" inputmode="numeric" placeholder="例 800" value="${esc(r.from)}"></label>
+  <label class="f">年代(西暦・まで)<input data-dk="to" data-di="${i}" inputmode="numeric" placeholder="例 900" value="${esc(r.to)}"></label>
+  <label class="f">出典番号<input data-dk="src" data-di="${i}" placeholder="例 1,2" value="${esc(r.src)}"></label></div>
+  <label class="f">根拠<textarea data-dk="note" data-di="${i}" rows="2">${esc(r.note)}</textarea></label>
+  <button class="btn dan" data-act="drowdel" data-i="${i}">この評価を外す</button></div>`).join('')}
+ <button class="btn sub" data-act="drowadd" style="margin-top:8px">+ 評価を追加</button>`;
+}
+function dKiln(){
+ return `<h2>${D.isNew?'産地を追加':'産地の編集'}</h2><div class="grid">${dIn('name','窯跡群名',D.name)}${dIn('prov','国',D.prov)}
+ <label class="f">基準の整備<select data-dk="status">${STATUS.map(s=>`<option ${D.status===s?'selected':''}>${s}</option>`).join('')}</select></label></div>
+ ${dIn('period','操業時期(表示用の文章)',D.period)}
+ <div class="grid">${dIn('from','操業年(西暦・から)',D.from,'inputmode="numeric" placeholder="例 690"')}${dIn('to','操業年(西暦・まで)',D.to,'inputmode="numeric" placeholder="例 900"')}</div>
+ <div class="note">「未整備」の産地は候補に出ません。操業年を空欄にすると、時期による矛盾は出しません。</div>`;
+}
+function dFeat(){
+ return `<h2>${D.isNew?'観察項目を追加':'観察項目の編集'}</h2><div class="grid">${dIn('name','項目名',D.name)}${dIn('group','区分',D.group,'list="grp"')}</div>
+ <datalist id="grp">${[...new Set(KB.features.map(f=>f.group))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
+ ${dIn('hint','見分け方の説明(任意)',D.hint)}
+ <h3>対象の器種(どれも選ばなければ全器種)</h3><div class="chk">${FORMS.map(x=>`<label><input type="checkbox" data-dform="${x}" ${D.forms.includes(x)?'checked':''}> ${x}</label>`).join('')}</div>
+ <h3>選択肢</h3>${D.rows.map((r,i)=>`<div class="row" style="margin-bottom:6px"><input data-dk="t" data-di="${i}" value="${esc(r.t)}" style="flex:1;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;min-height:44px"><button class="btn dan" data-act="drowdel" data-i="${i}">外す</button></div>`).join('')}
+ <button class="btn sub" data-act="drowadd">+ 選択肢を追加</button>
+ <div class="note" style="margin-top:8px">選択肢の名前を変えると、ルールと保存済みの記録の所見も新しい名前に変わります。選択肢を外すと、その選択肢のルールも消えます。</div>`;
+}
+function dSrc(){return `<h2>${D.isNew?'出典を追加':'出典の編集'} [${D.no}]</h2>${dIn('t','文献・資料名',D.t)}${dIn('u','URL(任意)',D.u,'inputmode="url"')}`;}
+
+const yr=v=>{v=String(v??'').trim();return v===''?null:(/^\d{3,4}$/.test(v)?+v:NaN);};
+function yrPair(a,b){const f=yr(a),t=yr(b);if(f===null&&t===null)return{};if(f===null||t===null||isNaN(f)||isNaN(t)||f>=t)return null;return{from:f,to:t};}
+async function kbAct(act,t){
+ if(act==='kbcell'){const f=t.dataset.f,v=t.dataset.v,k=t.dataset.k;
+  D={type:'cell',f,v,k,rows:cellRules(f,v,k).map(r=>({w:r.w,from:r.from??'',to:r.to??'',note:r.note||'',src:(r.src||[]).join(',')}))};drawDlg();return true;}
+ if(act==='kbkiln'){const k=kiln(t.dataset.id);
+  D=k?{type:'kiln',id:k.id,name:k.name,prov:k.prov||'',status:k.status||'未整備',period:k.period||'',from:k.from??'',to:k.to??'',canDel:true}:{type:'kiln',isNew:true,name:'',prov:'',status:'未整備',period:'',from:'',to:''};drawDlg();return true;}
+ if(act==='kbfeat'){const f=feat(t.dataset.id);
+  D=f?{type:'feat',id:f.id,name:f.name,group:f.group||'',hint:f.hint||'',forms:[...(f.forms||[])],rows:f.opts.map(o=>({t:o,orig:o})),gone:[],canDel:true}:{type:'feat',isNew:true,name:'',group:'',hint:'',forms:[],rows:[{t:'あり'},{t:'なし'}],gone:[]};drawDlg();return true;}
+ if(act==='kbsrc'){const s=KB.sources.find(x=>String(x.no)===t.dataset.no);
+  D=s?{type:'src',no:s.no,t:s.t,u:s.u||'',canDel:true}:{type:'src',isNew:true,no:Math.max(0,...KB.sources.map(x=>+x.no||0))+1,t:'',u:''};drawDlg();return true;}
+ if(!D)return false;
+ if(act==='dcancel'){D=null;drawDlg();return true;}
+ if(act==='drowadd'){D.rows.push(D.type==='cell'?{w:'sup',from:'',to:'',note:'',src:''}:{t:''});drawDlg();return true;}
+ if(act==='drowdel'){const r=D.rows.splice(+t.dataset.i,1)[0];if(D.type==='feat'&&r.orig)D.gone.push(r.orig);drawDlg();return true;}
+ if(act==='dsave'){
+  if(D.type==='cell'){
+   const out=[];
+   for(const r of D.rows){const p=yrPair(r.from,r.to);if(!p){toast('年代は「から」「まで」の両方を西暦で入れるか、両方空欄にしてください');return true;}
+    out.push({f:D.f,v:D.v,k:[D.k],w:r.w,note:String(r.note||'').trim(),src:String(r.src||'').split(/[^0-9]+/).filter(Boolean).map(Number),...p});}
+   kbMut();KB.rules=KB.rules.filter(r=>!(r.f===D.f&&r.v===D.v&&r.k[0]===D.k)).concat(out);await kbCommit();
+  }else if(D.type==='kiln'){
+   const p=yrPair(D.from,D.to);if(!String(D.name).trim()){toast('窯跡群名を入れてください');return true;}
+   if(!p){toast('操業年は「から」「まで」の両方を西暦で入れるか、両方空欄にしてください');return true;}
+   kbMut();let k=kiln(D.id);if(!k){k={id:'k'+Date.now().toString(36),src:[]};KB.kilns.push(k);}
+   Object.assign(k,{name:D.name.trim(),prov:D.prov.trim(),status:D.status,period:D.period.trim()});delete k.from;delete k.to;Object.assign(k,p);await kbCommit();
+  }else if(D.type==='feat'){
+   const opts=D.rows.map(r=>String(r.t).trim());
+   if(!String(D.name).trim()){toast('項目名を入れてください');return true;}
+   if(opts.length<2||opts.some(o=>!o)){toast('選択肢は2つ以上、空欄なしで入れてください');return true;}
+   if(new Set(opts).size!==opts.length){toast('同じ名前の選択肢があります');return true;}
+   kbMut();let f=feat(D.id);if(!f){f={id:'f'+Date.now().toString(36)};KB.features.push(f);}
+   const ren=D.rows.filter(r=>r.orig&&r.orig!==String(r.t).trim()).map(r=>[r.orig,String(r.t).trim()]);
+   KB.rules=KB.rules.filter(r=>!(r.f===f.id&&D.gone.includes(r.v)));
+   for(const [a,b] of ren)KB.rules.forEach(r=>{if(r.f===f.id&&r.v===a)r.v=b;});
+   if(ren.length)for(const rec of S.list){const a=(rec.obs||{})[f.id],m=ren.find(x=>x[0]===a);if(m){rec.obs[f.id]=m[1];await dbPut(rec);}}
+   if(S.cur&&ren.length){const m=ren.find(x=>x[0]===S.cur.obs[f.id]);if(m)S.cur.obs[f.id]=m[1];}
+   Object.assign(f,{name:D.name.trim(),group:D.group.trim()||'その他',hint:D.hint.trim(),opts});if(D.forms.length)f.forms=[...D.forms];else delete f.forms;await kbCommit();
+  }else if(D.type==='src'){
+   if(!String(D.t).trim()){toast('文献・資料名を入れてください');return true;}
+   kbMut();let s=KB.sources.find(x=>x.no===D.no);if(!s){s={no:D.no};KB.sources.push(s);}s.t=D.t.trim();s.u=D.u.trim();await kbCommit();
+  }
+  return true;}
+ if(act==='ddel'){
+  if(D.type==='kiln'){const n=KB.rules.filter(r=>r.k.includes(D.id)).length;if(!confirm(`「${D.name}」と、この産地のルール${n}件を削除しますか?`))return true;
+   kbMut();KB.kilns=KB.kilns.filter(k=>k.id!==D.id);KB.rules=KB.rules.filter(r=>r.k[0]!==D.id);await kbCommit('産地を削除しました');}
+  else if(D.type==='feat'){const n=KB.rules.filter(r=>r.f===D.id).reduce((a,r)=>a+r.k.length,0);if(!confirm(`観察項目「${D.name}」と、そのルール${n}件を削除しますか?`))return true;
+   kbMut();KB.features=KB.features.filter(f=>f.id!==D.id);KB.rules=KB.rules.filter(r=>r.f!==D.id);await kbCommit('観察項目を削除しました');}
+  else if(D.type==='src'){if(!confirm(`出典[${D.no}]を削除しますか?`))return true;
+   kbMut();KB.sources=KB.sources.filter(s=>s.no!==D.no);KB.rules.forEach(r=>r.src=(r.src||[]).filter(n=>n!==D.no));KB.kilns.forEach(k=>k.src=(k.src||[]).filter(n=>n!==D.no));await kbCommit('出典を削除しました');}
+  return true;}
+ return false;
 }
 function vIO(){
  return `<div class="card"><h2>判定記録</h2><div class="note" style="margin-bottom:10px">記録はこの端末のブラウザ内に保存されます。端末の入れ替えやブラウザのデータ消去に備えて、バックアップを書き出してください。写真はバックアップ(JSON)にだけ含まれます。</div>
  <div class="row"><button class="btn" data-act="csv">観察表をCSVで書き出す</button><button class="btn sub" data-act="bak">バックアップを書き出す</button><label class="btn sub">バックアップを読み込む<input type="file" id="imp" accept=".json,application/json" hidden></label></div></div>
- <div class="card"><h2>基準データ</h2><div class="note" style="margin-bottom:10px">現在:${esc(KB.version)}(${kbCustom?'読み込んだデータ':'標準'})。産地・観察項目・ルール・出典をJSONで入れ替えられます。</div>
- <div class="row"><button class="btn sub" data-act="kbout">基準データを書き出す</button><label class="btn sub">基準データを読み込む<input type="file" id="kbin" accept=".json,application/json" hidden></label>${kbCustom?'<button class="btn dan" data-act="kbreset">標準に戻す</button>':''}</div></div>`;
+ <div class="card"><h2>基準データ</h2><div class="note" style="margin-bottom:10px">現在:${esc(KB.version)}(${kbCustom?'標準から変更あり':'標準'})。基準の編集は「基準データ」の画面でできます。ここでは、編集した基準を別の端末に移すための書き出しと読み込みができます。</div>
+ <div class="row"><button class="btn sub" data-act="kbout">基準データを書き出す</button><label class="btn sub">基準データを読み込む<input type="file" id="kbin" accept=".json,application/json" hidden></label></div></div>`;
 }
 
 /* ===== 入出力 ===== */
@@ -355,6 +496,8 @@ document.addEventListener('click',async e=>{
  if(sb&&S.cur){const f=sb.parentElement.dataset.f,v=sb.dataset.v;if(S.cur.obs[f]===v)delete S.cur.obs[f];else S.cur.obs[f]=v;
   sb.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.cur.obs[f]===b.dataset.v));drawCands();return;}
  const t=e.target.closest('[data-act]');if(!t)return;const act=t.dataset.act;
+ if(e.target.closest('a'))return;
+ if(await kbAct(act,t))return;
  if(act==='new'){S.cur=newRec();go('edit');}
  else if(act==='open'){const r=S.list.find(x=>x.id===t.dataset.id);S.cur=JSON.parse(JSON.stringify(r));S.cur.obs=S.cur.obs||{};S.cur.photos=S.cur.photos||[];go('edit');}
  else if(act==='save'){await save();}
@@ -365,9 +508,11 @@ document.addEventListener('click',async e=>{
  else if(act==='csv'){if(!S.list.length)return toast('記録がありません');dl('須恵器産地判定_観察表_'+stamp()+'.csv',toCSV(),'text/csv');}
  else if(act==='bak'){dl('須恵器産地判定_バックアップ_'+stamp()+'.json',JSON.stringify({app:'sue_sanchi',ver:APP_VER,records:S.list}),'application/json');}
  else if(act==='kbout'){dl('須恵器産地判定_基準データ_'+KB.version+'.json',JSON.stringify(KB,null,1),'application/json');}
- else if(act==='kbreset'){if(confirm('基準データを標準に戻しますか?')){await metaDel('kb');KB=KB_DEFAULT;kbCustom=false;render();toast('標準に戻しました');}}
+ else if(act==='kbreset'){if(confirm('編集した内容を捨てて、基準データを標準に戻しますか?')){await metaDel('kb');KB=KB_DEFAULT;kbCustom=false;render();toast('標準に戻しました');}}
 });
 document.addEventListener('input',e=>{
+ const dk=e.target.dataset.dk;if(dk&&D){const i=e.target.dataset.di;if(i!=null)D.rows[+i][dk]=e.target.value;else D[dk]=e.target.value;return;}
+ const df=e.target.dataset.dform;if(df&&D){D.forms=e.target.checked?[...D.forms,df]:D.forms.filter(x=>x!==df);return;}
  if(e.target.id==='q'){S.q=e.target.value;const pos=e.target.selectionStart;render();const q=$('#q');q.focus();q.setSelectionRange(pos,pos);return;}
  const k=e.target.dataset.k;if(k&&S.cur)S.cur[k]=e.target.value;
 });
