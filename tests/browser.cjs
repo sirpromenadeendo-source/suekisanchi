@@ -1,35 +1,81 @@
-const {chromium}=require('playwright');
-const fs=require('node:fs/promises'),http=require('node:http'),assert=require('node:assert/strict');
+// ブラウザでの通し確認(任意): playwright と Chromium がある環境で node tests/browser.cjs [画像の出力先]
+const {chromium}=require('playwright');const path=require('node:path'),fs=require('node:fs');
+const url='file://'+path.join(__dirname,'../index.html'),out=process.argv[2];
+const ok=(c,m)=>{if(!c)throw new Error('NG: '+m);console.log('ok',m);};
 (async()=>{
-const root=require('node:path').join(__dirname,'..');
-const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');const path=url.pathname==='/'?'/index.html':url.pathname;res.setHeader('Content-Type',path.endsWith('.html')?'text/html; charset=utf-8':path.endsWith('.js')?'application/javascript':path.endsWith('.json')?'application/json':'image/png');res.end(await fs.readFile(root+path));}catch{res.statusCode=404;res.end();}});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const browser=await chromium.launch({headless:true});
-try{
-const context=await browser.newContext({viewport:{width:800,height:1100}}),page=await context.newPage(),errors=[];
-page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
-await page.goto('http://127.0.0.1:'+server.address().port);
-await page.locator('[data-act=new]').click();await page.locator('[data-k=site]').fill('試験遺跡');
-await page.locator('.chips[data-pick=form] button').filter({hasText:/^坏$/}).click();
-await page.locator('[data-act=save]').click();await page.waitForFunction(()=>S.list.length===1);
-assert.equal(await page.evaluate(()=>isDirty()),false);
-await page.locator('[data-k=site]').fill('未保存');assert.equal(await page.evaluate(()=>S.list[0].site),'試験遺跡');
-await page.locator('button[data-step=obs]').first().click();
-await page.locator('.seg[data-f=unmo] button').filter({hasText:'多量'}).click();
-await page.locator('button[data-step=res]').first().click();
-await page.locator('[data-act=save]').click();await page.waitForFunction(()=>!isDirty());
-await page.reload();await page.locator('[data-act=open]').click();assert.equal(await page.evaluate(()=>S.cur.obs.unmo),'多量');
-await page.locator('#nav [data-tab=io]').click();
-const old=await page.evaluate(()=>({app:'sue_sanchi',ver:'0.2.0',records:[{...S.list[0],id:'legacy',period:'9b',obs:{unmo:'あり'}}]}));
-await page.locator('#imp').setInputFiles({name:'old.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});await page.waitForFunction(()=>S.list.length===2);
-await page.locator('#nav [data-tab=list]').click();await page.locator('[data-id=legacy]').click();await page.locator('button[data-step=info]').first().click();assert.match(await page.locator('#app').innerText(),/9世紀後半/);
-await page.locator('#nav [data-tab=kb]').click();assert.equal(await page.evaluate(()=>validKB(KB)),true);
-
-await page.evaluate(async()=>{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;});await page.reload();await page.waitForFunction(()=>navigator.serviceWorker.controller);
-await context.setOffline(true);await page.reload();assert.match(await page.title(),/須恵器/);await context.setOffline(false);
-await page.setViewportSize({width:1280,height:900});await page.locator('#nav [data-tab=list]').click();await page.locator('[data-id=legacy]').click();
-const timing=await page.evaluate(async()=>{const records=Array.from({length:1000},(_,i)=>({...newRec(),id:'load'+i,site:'負荷試験',no:String(i)}));const t=performance.now();await importRecords(records);S.list=await dbAll();go('list');return {records:S.list.length,ms:Math.round(performance.now()-t)};});console.log('写真なし1000件の保存・読込・描画:',timing);
-assert.deepEqual(errors,[]);console.log('PASS: 保存・未保存分離・段階切替・再読込・旧版復元・基準表示・オフライン');
-await context.close();
-}finally{await browser.close();server.close();}
-})().catch(e=>{console.error(e);process.exit(1)});
+ const b=await chromium.launch(),errs=[];
+ const open=async(w,h)=>{const p=await(await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:out?2:1})).newPage();p.on('pageerror',e=>errs.push(String(e)));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});p.on('dialog',d=>d.accept());await p.goto(url);return p;};
+ const wait=p=>p.waitForTimeout(250);
+ const pick=(p,f,label)=>p.click(`.seg[data-f=${f}] button:text-is("${label}")`);
+ const shown=p=>p.$$eval('.sp',e=>e.filter(x=>getComputedStyle(x).display!=='none').map(x=>x.dataset.step).join(','));
+ // ---- 縦向き: 新規入力から保存まで ----
+ let p=await open(800,1280);
+ await p.click('[data-act=new]');await p.fill('[data-k=site]','東の門西の門城跡');await p.fill('[data-k=feature]','SI33');await p.fill('[data-k=no]','12');
+ await p.click('.chips[data-pick=form] button[data-v="坏"]');await p.selectOption('[data-k=region]','s_n');
+ await p.click('.sp button[data-step=obs]');ok(await shown(p)==='obs','②観察に移る');
+ await p.click('.chips[data-pick=period] button[data-v="9-3"]');ok(await p.textContent('#pgc')==='9世紀第3四半期','時期の表示');
+ await pick(p,'kiri','回転ヘラ切り');await pick(p,'katan','手持ちヘラケズリ');await pick(p,'kimi','大きめ');await pick(p,'unmo','なし');
+ await p.click('.seg[data-f=tsume] button.xb');ok(await p.$eval('.seg[data-f=tsume] button.xb',e=>e.classList.contains('on')),'判断不可を選べる');
+ ok((await p.textContent('#obsn'))==='(5)','入力数に判断不可を含む');
+ ok((await p.$eval('#strip',e=>e.innerText)).includes('三和 有力'),'候補の要約');
+ if(out)await p.screenshot({path:path.join(out,'v6_obs.png')});
+ // 時期の根拠で循環を避ける
+ await p.click('.chips[data-pick=pbasis] button[data-v="kiln"]');ok(!(await p.isChecked('#puse')),'産地の編年に依存→時期を使わない');
+ await p.click('.chips[data-pick=pbasis] button[data-v="context"]');await p.check('#puse');
+ await p.click('#strip');ok(await shown(p)==='res','③評価に移る');
+ ok((await p.$eval('#cands details.kc',e=>e.innerText)).includes('この産地の基準'),'基準の件数を表示');
+ ok((await p.$eval('#cands details.kc .gbs',e=>e.innerText)).includes('胎土'),'区分別の内訳');
+ if(out)await p.screenshot({path:path.join(out,'v6_res.png')});
+ await p.click('[data-act=setfinal][data-id=sanwa]');await p.click('.sp button[data-step=jdg]');ok(await shown(p)==='jdg','④判断に移る');
+ ok(await p.inputValue('[data-k=final]')==='sanwa','候補から判断に入る');
+ await p.selectOption('[data-k=conf]','ほぼ確実');await p.fill('[data-k=by]','遠藤');await p.fill('[data-k=memo]','黄味がかった白色粒子が顕著');
+ await p.click('[data-act=save]');await wait(p);
+ ok((await p.$eval('#hist',e=>e.innerText)).includes('判断(1件)')&&(await p.$eval('#hist',e=>e.innerText)).includes('評価(1件)'),'履歴に評価と判断が1件ずつ');
+ if(out)await p.screenshot({path:path.join(out,'v6_jdg.png'),fullPage:true});
+ // 判断を訂正 → 判断だけ増える。所見を変える → 評価が増える
+ await p.selectOption('[data-k=conf]','確実');await p.click('[data-act=save]');await wait(p);
+ ok((await p.$eval('#hist',e=>e.innerText)).includes('判断(2件)')&&(await p.$eval('#hist',e=>e.innerText)).includes('評価(1件)'),'判断の訂正は追記');
+ await p.click('.steps button[data-step=obs]');await pick(p,'sakai','不明瞭');await p.click('[data-act=save]');await wait(p);
+ await p.click('.steps button[data-step=jdg]');ok((await p.$eval('#hist',e=>e.innerText)).includes('評価(2件)'),'所見を変えると評価を追記');
+ // 下書きの自動保存と復元
+ await p.click('.steps button[data-step=info]');await p.fill('[data-k=part]','底部1/2');await p.waitForTimeout(1000);await p.reload();await wait(p);
+ ok(await p.inputValue('[data-k=part]')==='底部1/2','入力途中の内容を復元');
+ await p.click('[data-act=savenext]');await wait(p);
+ ok(await p.inputValue('[data-k=site]')==='東の門西の門城跡'&&await p.inputValue('[data-k=no]')==='','次の資料へ引き継ぎ');
+ await p.click('#nav [data-tab=list]');ok((await p.$$('.item')).length===1,'一覧に1件');
+ // 基準の変更: 表示名の訂正と、基準更新後の再評価
+ await p.click('#nav [data-tab=kb]');await p.click('.fr td[data-id=kimi]');await p.fill('#dlg [data-dk=t][data-di="0"]','大きめ(粗粒)');await p.click('[data-act=dsave]');await wait(p);
+ await p.click('#nav [data-tab=list]');ok((await p.$eval('.fchips',e=>e.innerText)).includes('基準更新あり 1'),'基準更新ありの件数');
+ await p.click('.item');ok(await p.$eval('.seg[data-f=kimi] button.on',e=>e.textContent)==='大きめ(粗粒)','表示名を直しても所見は残る');
+ await p.click('#strip');ok((await p.$eval('#cands',e=>e.innerText)).includes('記録済みの評価は基準'),'基準が変わったことを知らせる');
+ await p.click('[data-act=reeval]');await wait(p);await p.click('.steps button[data-step=jdg]');
+ const hist=await p.$eval('#hist',e=>e.innerText);ok(hist.includes('評価(3件)')&&hist.includes('+編集'),'再評価を追記し、古い評価は残る');
+ // 書き出しと読み込み
+ await p.click('#nav [data-tab=io]');
+ let [d]=await Promise.all([p.waitForEvent('download'),p.click('[data-act=csv]')]);const csv=fs.readFileSync(await d.path(),'utf8').split('\r\n');
+ const H=csv[0].split(','),V=csv[1].split(',');const col=k=>V[H.indexOf(k)];
+ ok(col('爪形痕')==='判断不可'&&col('時期の根拠')==='共伴資料・層位'&&col('評価の候補(記録時)').includes('三和(有力)')&&col('判断')==='三和','CSVの内容');
+ [d]=await Promise.all([p.waitForEvent('download'),p.click('[data-act=bak]')]);const bak=JSON.parse(fs.readFileSync(await d.path(),'utf8'));
+ ok(bak.schema===2&&bak.records.length===1&&bak.kbs.length===2&&bak.records[0].evals.length===3,'バックアップに記録と基準の版が入る');
+ const p2=await open(800,1280);await p2.click('#nav [data-tab=io]');await p2.setInputFiles('#imp',{name:'b.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bak))});await wait(p2);
+ await p2.click('#nav [data-tab=list]');ok((await p2.$$('.item')).length===1,'別の端末でバックアップを読み込める');
+ // ---- 旧形式(v0.5系)からの読み替え ----
+ const p3=await open(1280,800);
+ await p3.evaluate(()=>new Promise((res,rej)=>{const r=indexedDB.open('sue_sanchi',1);r.onsuccess=()=>{const t=r.result.transaction('records','readwrite');
+  t.objectStore('records').put({id:'old1',site:'旧遺跡',feature:'SD1',no:'3',form:'坏',period:'9b',obs:{kimi:'大きめ',unmo:'あり',kiri:'回転ヘラ切り'},final:'sanwa',conf:'確実',by:'遠藤',memo:'旧版の判定',photos:[],created:'2026-12-01T01:00:00.000Z',updated:'2026-12-01T02:00:00.000Z',kbVersion:'2026-12-03a'});
+  t.oncomplete=res;t.onerror=()=>rej(t.error);};}));
+ await p3.reload();await wait(p3);
+ ok((await p3.$eval('.warn',e=>e.innerText)).includes('旧形式の記録が1件'),'旧形式の記録を知らせる');
+ ok((await p3.$eval('.item',e=>e.innerText)).includes('三和'),'旧記録の判断を表示');
+ await p3.click('.item');ok((await p3.$eval('#record-warning',e=>e.innerText)).includes('白雲母:あり'),'対応しない旧所見を元の値で表示');
+ ok(await shown(p3)==='obs,res,jdg','横向きでは観察と評価・判断が並ぶ');
+ ok((await p3.$eval('#hist',e=>e.innerText)).includes('移行時に作成'),'移行時の評価であることを明記');
+ if(out)await p3.screenshot({path:path.join(out,'v6_land.png')});
+ await p3.click('#nav [data-tab=list]');await p3.click('[data-act=migrate]');await wait(p3);await p3.reload();await wait(p3);
+ ok(!(await p3.$('.warn')),'新形式で保存し直すと知らせが消える');
+ const raw=await p3.evaluate(()=>new Promise(res=>{const r=indexedDB.open('sue_sanchi',1);r.onsuccess=()=>{const q=r.result.transaction('records').objectStore('records').get('old1');q.onsuccess=()=>res(q.result);};}));
+ ok(raw.schema===2&&raw.obsLegacy.unmo==='あり'&&raw.obs.kimi.s==='v'&&raw.evals[0].migrated&&raw.judgments[0].migrated&&raw.period==='9b','保存された内容が新形式で、元の値を保っている');
+ for(const [w,h] of [[390,800],[800,1280],[1280,800]]){await p3.setViewportSize({width:w,height:h});await p3.click('.item');ok(await p3.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'横にはみ出さない '+w);await p3.click('#nav [data-tab=list]');}
+ ok(errs.length===0,'ページのエラーなし '+errs.join(' | '));
+ await b.close();console.log('すべて成功');
+})().catch(e=>{console.error(e.message);process.exit(1);});
