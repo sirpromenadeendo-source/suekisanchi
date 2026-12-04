@@ -101,7 +101,7 @@ test('保存のたびに評価と判断を追記し、過去の分は書き換�
  assert.equal(run("kbStale(S.cur)"),true);
  assert.equal(await run('save()'),true);assert.equal(run("S.cur.evals.length"),2);
  run("S.reeval=true");assert.equal(await run('save()'),true);
- assert.equal(run("S.cur.evals.length+':'+S.cur.evals[2].kb.version+':'+S.cur.evals[1].kb.version+':'+kbStale(S.cur)"),'3:t2:2026-12-04a:false');
+ assert.equal(run("S.cur.evals.length+':'+S.cur.evals[2].kb.version+':'+S.cur.evals[1].kb.version+':'+kbStale(S.cur)"),'3:t2:'+run('KB_DEFAULT.version')+':false');
  assert.equal(run("S.cur.evals[1].results.some(x=>x.k==='sanwa')+':'+S.cur.evals[2].results.some(x=>x.k==='sanwa'&&x.cls==='strong')"),'true:false');
 });
 test('保存に失敗したら未保存のまま残す。表示名の訂正では評価を足さない',async()=>{const run=app();run(pick);
