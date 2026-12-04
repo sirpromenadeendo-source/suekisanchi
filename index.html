@@ -163,7 +163,7 @@ summary{cursor:pointer;padding:4px 0}
 <div id="toast"></div>
 <script>
 'use strict';
-const APP_VER='0.5.0';
+const APP_VER='0.5.1';
 
 /* ===== 基準データ(標準) =====
    観察項目の構成は遠藤2026(出典22)の観察要素に合わせる:
@@ -386,7 +386,7 @@ let _db;
 function db(){return _db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('sue_sanchi',1);
  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('records',{keyPath:'id'});d.createObjectStore('meta');};
  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));}
-async function tx(store,mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);});}
+async function tx(store,mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('保存が中断されました'));});}
 const dbAll=()=>tx('records','readonly',s=>s.getAll());
 const dbPut=r=>tx('records','readwrite',s=>s.put(r));
 const dbDel=id=>tx('records','readwrite',s=>s.delete(id));
@@ -397,12 +397,13 @@ const metaDel=k=>tx('meta','readwrite',s=>s.delete(k));
 /* ===== 判定 ===== */
 const kiln=id=>KB.kilns.find(k=>k.id===id);
 const feat=id=>KB.features.find(f=>f.id===id);
-const period=id=>PERIODS.find(p=>p.id===id);
+const LEGACY_PERIODS=[8,9,10].flatMap(c=>['a','b'].map((h,i)=>({id:c+h,label:c+'世紀'+(i?'後半':'前半')+'（旧版）',from:(c-1)*100+i*50,to:(c-1)*100+(i+1)*50})));
+const period=id=>PERIODS.concat(LEGACY_PERIODS).find(p=>p.id===id);
 const applies=(f,rec)=>!f.forms||!rec.form||f.forms.includes(rec.form);
 const overlap=(a1,a2,b1,b2)=>a1<b2&&b1<a2;
 
 function evaluate(rec){
- const p=period(rec.period), out={};
+ const p=period(rec.period), out=Object.create(null);
  KB.kilns.forEach(k=>out[k.id]={kiln:k,hits:[]});
  for(const r of KB.rules){
   let val, fname;
@@ -434,7 +435,7 @@ function nextLooks(rec,res){
  const live=new Set(res.filter(r=>['strong','cand','mixed'].includes(r.cls)).map(r=>r.kiln.id));
  const out=[];
  for(const f of KB.features){
-  if(!applies(f,rec)||(rec.obs||{})[f.id])continue;
+  if(!applies(f,rec)||f.opts.includes((rec.obs||{})[f.id]))continue;
   const ks=new Set();
   KB.rules.filter(r=>r.f===f.id).forEach(r=>r.k.forEach(k=>{if(!live.size||live.has(k))ks.add(k);}));
   if(ks.size)out.push({f,kilns:[...ks].map(k=>kiln(k)?.name).filter(Boolean)});
@@ -447,7 +448,11 @@ function newRec(){return{id:'r'+Date.now().toString(36)+Math.random().toString(3
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2200);}
 const lastRec=()=>S.list.slice().sort((a,b)=>(b.updated||b.created).localeCompare(a.updated||a.created))[0];
 function carry(n,o){if(o){for(const k of ['site','region','gun','area','feature'])n[k]=o[k]||'';n.by=o.by||n.by;n.carried=!!(o.site||o.area||o.feature);}return n;}
-function go(tab){S.tab=tab;render();window.scrollTo(0,0);}
+let cleanRecord='';
+function markClean(){cleanRecord=S.cur?JSON.stringify(S.cur):'';}
+function isDirty(){return !!S.cur&&JSON.stringify(S.cur)!==cleanRecord;}
+function go(tab){if(tab!==S.tab&&S.tab==='edit'&&isDirty()&&!confirm('未保存の変更があります。入力内容を保持したまま画面を移動しますか？'))return;S.tab=tab;render();window.scrollTo(0,0);}
+addEventListener('beforeunload',e=>{if(isDirty()){e.preventDefault();e.returnValue='';}});
 function render(){
  $('#ver').textContent='v'+APP_VER+' / 基準データ '+KB.version+(kbCustom?'(変更あり)':'');
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
@@ -455,7 +460,7 @@ function render(){
  a.innerHTML=({list:vList,edit:vEdit,kb:vKB,io:vIO})[S.tab]();
  if(S.tab==='edit'&&S.cur){drawCands();applyStep();}
 }
-const srcTag=ns=>(ns||[]).map(n=>'<span class="src">['+n+']</span>').join('');
+const srcTag=ns=>(ns||[]).map(n=>'<span class="src">['+esc(n)+']</span>').join('');
 const finalName=v=>v==='unknown'?'不明':v==='outside'?'関東外(湖西・猿投など)':v==='other'?'その他':(kiln(v)?.name||'');
 
 function vList(){
@@ -464,7 +469,7 @@ function vList(){
   .sort((a,b)=>(b.updated||b.created).localeCompare(a.updated||a.created));
  return `<div class="row" style="margin-bottom:12px"><button class="btn" data-act="new">+ 新しい資料</button>
  <input id="q" placeholder="遺跡名・遺構・遺物番号で絞り込み" value="${esc(S.q)}" style="flex:1;min-width:180px;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;min-height:44px"></div>
- ${rows.length?rows.map(r=>`<div class="item" data-act="open" data-id="${r.id}"><div class="m"><b>${esc(r.site||'(遺跡名未入力)')} ${esc(r.feature)} ${esc(r.no)}</b>
+ ${rows.length?rows.map(r=>`<div class="item" data-act="open" data-id="${esc(r.id)}"><div class="m"><b>${esc(r.site||'(遺跡名未入力)')} ${esc(r.feature)} ${esc(r.no)}</b>
  <span>${esc([r.form,period(r.period)?.label].filter(Boolean).join('・')||'器種・時期未入力')}</span></div>
  <span class="tag ${r.final&&r.final!=='unknown'?'c-strong':'c-none'}">${esc(finalName(r.final)||'未判定')}</span></div>`).join('')
  :`<div class="empty">${S.list.length?'該当する資料がありません':'まだ資料がありません。「+ 新しい資料」から登録します'}</div>`}`;
@@ -478,8 +483,8 @@ function applyStep(){
  document.querySelectorAll('.sp').forEach(e=>{e.classList.toggle('on',e.dataset.step===S.step);e.classList.toggle('onw',e.dataset.step==='res'||e.dataset.step===wide);});
  document.querySelectorAll('.steps button').forEach(b=>{b.classList.toggle('on',b.dataset.step===S.step);b.classList.toggle('onw',b.dataset.step===wide);});
 }
-const obsCount=r=>KB.features.filter(f=>applies(f,r)&&r.obs[f.id]).length;
-function groupCount(g,r){const fs=KB.features.filter(f=>f.group===g&&applies(f,r));return fs.filter(f=>r.obs[f.id]).length+'/'+fs.length;}
+const obsCount=r=>KB.features.filter(f=>applies(f,r)&&f.opts.includes(r.obs[f.id])).length;
+function groupCount(g,r){const fs=KB.features.filter(f=>f.group===g&&applies(f,r));return fs.filter(f=>f.opts.includes(r.obs[f.id])).length+'/'+fs.length;}
 function updCounts(){const r=S.cur;document.querySelectorAll('[data-gc]').forEach(e=>e.textContent=groupCount(e.dataset.gc,r));const n=$('#obsn');if(n)n.textContent=obsCount(r)?'('+obsCount(r)+')':'';}
 
 function vEdit(){
@@ -514,13 +519,14 @@ function vEdit(){
  return `<div class="ehead"><div class="et"><b id="etitle">${esc(title)}</b><span id="esub">${esc([r.form,period(r.period)?.label].filter(Boolean).join('・'))}</span></div>
   <div class="steps">${STEPS.map(s=>`<button data-step="${s[0]}">${s[1]}${s[0]==='obs'?`<span id="obsn">${obsCount(r)?'('+obsCount(r)+')':''}</span>`:''}</button>`).join('')}</div>
   <div id="strip" class="strip" data-step="res"></div></div>
- <div class="cols"><div><section class="sp" data-step="info">${info}</section><section class="sp" data-step="obs">${obs}</section></div>
+ <div id="record-warning">${recordWarnings(r)}</div><div class="cols"><div><section class="sp" data-step="info">${info}</section><section class="sp" data-step="obs">${obs}</section></div>
  <div><div class="stick"><section class="sp" data-step="res">${res}</section></div></div></div>
  <div class="bar"><button class="btn" data-act="save">保存</button><button class="btn sub" data-act="savenext">保存して次の資料</button><span class="sp2"></span>${S.list.some(x=>x.id===r.id)?'<button class="btn dan" data-act="del">削除</button>':''}</div>`;
 }
-const thumbs=r=>(r.photos||[]).map((p,i)=>`<div class="thumb"><img src="${p}" data-act="zoom" data-i="${i}" alt="写真${i+1}"><button data-act="rmph" data-i="${i}" aria-label="写真を削除">×</button></div>`).join('');
+const thumbs=r=>(r.photos||[]).map((p,i)=>`<div class="thumb"><img src="${esc(safePhoto(p))}" data-act="zoom" data-i="${i}" alt="写真${i+1}"><button data-act="rmph" data-i="${i}" aria-label="写真を削除">×</button></div>`).join('');
 
 function drawCands(){
+ const warning=$('#record-warning');if(warning)warning.innerHTML=recordWarnings(S.cur);
  const r=S.cur, el=$('#cands'); if(!el)return;
  const res=evaluate(r).filter(x=>x.kiln.status!=='未整備'), any=res.some(x=>x.hits.length);
  const top=res.filter(x=>['strong','cand','mixed'].includes(x.cls)), low=res.filter(x=>x.cls==='low');
@@ -570,7 +576,7 @@ function vKB(){
  <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbkiln" data-id="">+ 産地を追加</button><button class="btn sub" data-act="kbfeat" data-id="">+ 観察項目を追加</button>${kbCustom?'<span class="sp"></span><button class="btn dan" data-act="kbreset">標準に戻す</button>':''}</div></div>
  <div class="card"><h2>産地</h2><div class="note">操業年は、資料の推定時期が外れたときに「矛盾」を出すために使います。行を押すと編集できます。</div><div class="tw"><table class="pick"><tr><th>国</th><th>窯跡群</th><th>操業時期(表示用)</th><th>操業年(判定用)</th><th>基準の整備</th><th>ルール数</th></tr>
  ${ks.map(k=>`<tr data-act="kbkiln" data-id="${k.id}"><td>${esc(k.prov)}</td><td><b>${esc(k.name)}</b></td><td>${esc(k.period)}</td><td>${k.from!=null?k.from+'〜'+k.to+'年':'なし'}</td><td>${esc(k.status)}</td><td>${KB.rules.filter(r=>r.k.includes(k.id)).length}</td></tr>`).join('')}</table></div></div>
- <div class="card"><h2>出典</h2><div class="note">行を押すと編集できます。</div><div class="tw"><table class="pick">${KB.sources.map(s=>`<tr data-act="kbsrc" data-no="${s.no}"><td>[${s.no}]</td><td>${esc(s.t)}${s.u?` <a href="${esc(s.u)}" target="_blank" rel="noopener">開く</a>`:''}</td></tr>`).join('')}</table></div>
+ <div class="card"><h2>出典</h2><div class="note">行を押すと編集できます。</div><div class="tw"><table class="pick">${KB.sources.map(s=>`<tr data-act="kbsrc" data-no="${s.no}"><td>[${s.no}]</td><td>${esc(s.t)}${safeURL(s.u)?` <a href="${esc(safeURL(s.u))}" target="_blank" rel="noopener">開く</a>`:''}</td></tr>`).join('')}</table></div>
  <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbsrc" data-no="">+ 出典を追加</button></div></div>
  ${vKBref()}
  <div class="card"><details><summary><b>判定ルールを文章で見る(${KB.rules.reduce((n,r)=>n+r.k.length,0)}件)</b></summary><div class="tw"><table class="pick"><tr><th>観察項目</th><th>所見</th><th>産地</th><th>評価</th><th>年代条件</th><th>根拠</th></tr>
@@ -636,6 +642,7 @@ async function kbAct(act,t){
    const out=[];
    for(const r of D.rows){const p=yrPair(r.from,r.to);if(!p){toast('年代は「から」「まで」の両方を西暦で入れるか、両方空欄にしてください');return true;}
     out.push({f:D.f,v:D.v,k:[D.k],w:r.w,note:String(r.note||'').trim(),src:String(r.src||'').split(/[^0-9]+/).filter(Boolean).map(Number),...p});}
+   if(out.some(r=>!r.src.length||r.src.some(n=>!KB.sources.some(s=>s.no===n)))){toast('登録済みの出典番号を1つ以上指定してください');return true;}
    kbMut();KB.rules=KB.rules.filter(r=>!(r.f===D.f&&r.v===D.v&&r.k[0]===D.k)).concat(out);await kbCommit();
   }else if(D.type==='kiln'){
    const p=yrPair(D.from,D.to);if(!String(D.name).trim()){toast('窯跡群名を入れてください');return true;}
@@ -650,12 +657,13 @@ async function kbAct(act,t){
    kbMut();let f=feat(D.id);if(!f){f={id:'f'+Date.now().toString(36)};KB.features.push(f);}
    const ren=D.rows.filter(r=>r.orig&&r.orig!==String(r.t).trim()).map(r=>[r.orig,String(r.t).trim()]);
    KB.rules=KB.rules.filter(r=>!(r.f===f.id&&D.gone.includes(r.v)));
-   for(const [a,b] of ren)KB.rules.forEach(r=>{if(r.f===f.id&&r.v===a)r.v=b;});
+   KB.rules.forEach(r=>{if(r.f===f.id){const m=ren.find(([a])=>r.v===a);if(m)r.v=m[1];}});
    if(ren.length)for(const rec of S.list){const a=(rec.obs||{})[f.id],m=ren.find(x=>x[0]===a);if(m){rec.obs[f.id]=m[1];await dbPut(rec);}}
    if(S.cur&&ren.length){const m=ren.find(x=>x[0]===S.cur.obs[f.id]);if(m)S.cur.obs[f.id]=m[1];}
    Object.assign(f,{name:D.name.trim(),group:D.group.trim()||'その他',hint:D.hint.trim(),opts});if(D.forms.length)f.forms=[...D.forms];else delete f.forms;await kbCommit();
   }else if(D.type==='src'){
    if(!String(D.t).trim()){toast('文献・資料名を入れてください');return true;}
+   if(D.u.trim()&&!safeURL(D.u)){toast('URLはhttpまたはhttpsで入力してください');return true;}
    kbMut();let s=KB.sources.find(x=>x.no===D.no);if(!s){s={no:D.no};KB.sources.push(s);}s.t=D.t.trim();s.u=D.u.trim();await kbCommit();
   }
   return true;}
@@ -664,7 +672,7 @@ async function kbAct(act,t){
    kbMut();KB.kilns=KB.kilns.filter(k=>k.id!==D.id);KB.rules=KB.rules.filter(r=>r.k[0]!==D.id);KB.dist=(KB.dist||[]).filter(d=>d.k!==D.id);KB.phases=(KB.phases||[]).filter(d=>d.k!==D.id);await kbCommit('産地を削除しました');}
   else if(D.type==='feat'){const n=KB.rules.filter(r=>r.f===D.id).reduce((a,r)=>a+r.k.length,0);if(!confirm(`観察項目「${D.name}」と、そのルール${n}件を削除しますか?`))return true;
    kbMut();KB.features=KB.features.filter(f=>f.id!==D.id);KB.rules=KB.rules.filter(r=>r.f!==D.id);await kbCommit('観察項目を削除しました');}
-  else if(D.type==='src'){if(!confirm(`出典[${D.no}]を削除しますか?`))return true;
+  else if(D.type==='src'){if([...KB.rules,...KB.kilns,...(KB.dist||[]),...(KB.phases||[])].some(r=>(r.src||[]).includes(D.no))){toast('使用中の出典は削除できません。参照を変更してから削除してください');return true;}if(!confirm(`出典[${D.no}]を削除しますか?`))return true;
    kbMut();KB.sources=KB.sources.filter(s=>s.no!==D.no);KB.rules.forEach(r=>r.src=(r.src||[]).filter(n=>n!==D.no));KB.kilns.forEach(k=>k.src=(k.src||[]).filter(n=>n!==D.no));await kbCommit('出典を削除しました');}
   return true;}
  return false;
@@ -682,7 +690,8 @@ function distEval(kid,rec){
  if(!rec.region)return{s:'noregion',es};
  const m=es.filter(d=>d.regions.includes(rec.region));
  if(m.some(d=>d.level==='main'))return{s:'main',es:m.filter(d=>d.level==='main')};
- if(m.length)return{s:'seen',es:m};
+ if(m.some(d=>d.level==='seen'))return{s:'seen',es:m.filter(d=>d.level==='seen')};
+ if(m.some(d=>d.level==='end'))return{s:'end',es:m};
  if(es.some(d=>d.level==='main'))return{s:'out',es};
  if(es.some(d=>d.level==='end'))return{s:'end',es};
  return{s:'unseen',es};
@@ -772,16 +781,72 @@ function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL
  img.onload=()=>{const m=1600,s=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.82));};
  img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('画像を読めません'));};img.src=u;});}
-function validKB(k){return k&&Array.isArray(k.kilns)&&Array.isArray(k.features)&&Array.isArray(k.rules)&&Array.isArray(k.sources)&&k.version
- &&k.kilns.every(x=>x.id&&x.name)&&k.features.every(x=>x.id&&x.name&&Array.isArray(x.opts))&&k.rules.every(x=>x.f&&x.v&&Array.isArray(x.k)&&WL[x.w]);}
+// 読み込み境界で型・参照・URLを検査する。旧版の参考データ欠落だけを補う。
+const plain=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+const textValue=v=>typeof v==='string';
+const safeId=v=>textValue(v)&&/^[a-zA-Z0-9_-]+$/.test(v)&&!['__proto__','prototype','constructor'].includes(v);
+const safeURL=v=>textValue(v)&&/^https?:\/\//i.test(v.trim())?v.trim():'';
+const safePhoto=v=>textValue(v)&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\r\n]+$/.test(v)?v:'';
+function normalizeKB(k){
+ if(!plain(k))return k;
+ k=clone(k);
+ if(k.regions===undefined)k.regions=clone(KB_DEFAULT.regions);
+ if(k.dist===undefined)k.dist=[];
+ if(k.phases===undefined)k.phases=[];
+ return k;
+}
+function validKB(k){
+ try{
+  if(!plain(k)||!textValue(k.version)||!k.version.trim()||!['kilns','features','rules','sources','regions','dist','phases'].every(x=>Array.isArray(k[x])))return false;
+  const unique=(a,key)=>new Set(a.map(x=>x[key])).size===a.length;
+  const named=x=>plain(x)&&safeId(x.id)&&textValue(x.name)&&!!x.name.trim();
+  const years=x=>(x.from==null&&x.to==null)||(Number.isInteger(x.from)&&Number.isInteger(x.to)&&x.from<x.to);
+  const strings=(x,keys)=>keys.every(p=>x[p]===undefined||textValue(x[p]));
+  if(!k.kilns.length||!k.kilns.every(x=>named(x)&&years(x)&&['整備','一部','未整備'].includes(x.status)&&strings(x,['prov','period'])))return false;
+  if(!k.features.every(x=>named(x)&&x.id!=='_form'&&strings(x,['group','hint'])&&Array.isArray(x.opts)&&x.opts.length>=2&&x.opts.every(v=>textValue(v)&&v.trim())&&new Set(x.opts).size===x.opts.length&&(x.forms===undefined||Array.isArray(x.forms)&&x.forms.every(v=>FORMS.includes(v)))))return false;
+  if(!k.regions.every(named)||!['kilns','features','regions'].every(a=>unique(k[a],'id')))return false;
+  if(!k.sources.every(x=>plain(x)&&Number.isInteger(x.no)&&x.no>0&&textValue(x.t)&&strings(x,['u'])&&(!x.u||safeURL(x.u)))||!unique(k.sources,'no'))return false;
+  const ks=new Set(k.kilns.map(x=>x.id)),rs=new Set(k.regions.map(x=>x.id)),ss=new Set(k.sources.map(x=>x.no));
+  const sources=(x,required=false)=>Array.isArray(x.src)&&(!required||x.src.length>0)&&x.src.every(n=>ss.has(n));
+  if(!k.kilns.every(x=>sources(x)))return false;
+  if(!k.rules.every(x=>plain(x)&&Object.hasOwn(WL,x.w)&&years(x)&&strings(x,['note'])&&sources(x,true)&&Array.isArray(x.k)&&x.k.length>0&&x.k.every(v=>ks.has(v))&&(x.f==='_form'?FORMS:k.features.find(f=>f.id===x.f)?.opts)?.includes(x.v)))return false;
+  if(!k.dist.every(x=>plain(x)&&ks.has(x.k)&&years(x)&&x.from!=null&&['main','seen','end'].includes(x.level)&&Array.isArray(x.regions)&&x.regions.every(v=>rs.has(v))&&sources(x)&&strings(x,['note'])))return false;
+  return k.phases.every(x=>plain(x)&&ks.has(x.k)&&textValue(x.name)&&years(x)&&x.from!=null&&sources(x)&&strings(x,['note']));
+ }catch(e){return false;}
+}
+function normalizeRecord(r){
+ if(!plain(r)||!textValue(r.id)||!r.id)throw new Error('記録IDの形式が違います');
+ r=clone(r);r.obs=r.obs??{};r.photos=r.photos??[];
+ if(!plain(r.obs)||!Object.entries(r.obs).every(([k,v])=>safeId(k)&&textValue(v))||!Array.isArray(r.photos)||!r.photos.every(p=>safePhoto(p)))throw new Error('所見・写真の形式が違います');
+ for(const k of ['site','region','gun','area','feature','no','form','part','period','d1','d2','h','color','final','conf','by','memo','created','updated','kbVersion']){
+  if(r[k]===undefined)r[k]='';else if(!textValue(r[k]))throw new Error('記録の項目の形式が違います');
+ }
+ return r;
+}
+function recordWarnings(r){
+ const unknown=Object.entries(r.obs||{}).filter(([id,v])=>!feat(id)?.opts.includes(v));
+ const notes=unknown.map(([id,v])=>(feat(id)?.name||id)+':'+v+'（再確認が必要）');
+ if(r.period&&!PERIODS.some(p=>p.id===r.period))notes.unshift(period(r.period)?.label||'旧時期:'+r.period+'（再確認が必要）');
+ return notes.length?'<div class="warn">旧版・変更前の入力を保持しています。所見は現在の選択肢に一致するものだけを判定に使います。<br>'+notes.map(esc).join('<br>')+'</div>':'';
+}
+async function importRecords(records){
+ const d=await db();return new Promise((res,rej)=>{const t=d.transaction('records','readwrite');t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);for(const r of records)t.objectStore('records').put(r);});
+}
 
 /* ===== イベント ===== */
-async function save(silent){const r=S.cur;if(!r)return;r.updated=new Date().toISOString();r.kbVersion=KB.version;if(r.by)localStorage.setItem('sue_by',r.by);
- await dbPut(r);const i=S.list.findIndex(x=>x.id===r.id);if(i>=0)S.list[i]=r;else S.list.push(r);if(!silent)toast('保存しました');}
+async function save(silent){
+ if(!S.cur)return false;
+ const current=S.cur,r=clone(current);r.updated=new Date().toISOString();r.kbVersion=KB.version;
+ try{await dbPut(r);}catch(e){toast('保存できませんでした。容量やブラウザの保存設定を確認してください');return false;}
+ const i=S.list.findIndex(x=>x.id===r.id);if(i>=0)S.list[i]=r;else S.list.push(r);
+ if(S.cur===current){S.cur.updated=r.updated;S.cur.kbVersion=r.kbVersion;cleanRecord=JSON.stringify(r);}
+ try{if(r.by)localStorage.setItem('sue_by',r.by);}catch(e){}
+ if(!silent)toast('保存しました');return true;
+}
 document.addEventListener('click',async e=>{
  const nb=e.target.closest('#nav button');if(nb){go(nb.dataset.tab);return;}
  if(e.target.closest('#ov')){$('#ov').style.display='none';return;}
- const stp=e.target.closest('[data-step]');if(stp&&S.cur&&S.tab==='edit'&&!e.target.closest('.sp[data-step]')||stp&&stp.tagName==='BUTTON'){setStep(stp.dataset.step);return;}
+ const stp=e.target.closest('button[data-step],#strip[data-step]');if(stp&&S.cur&&S.tab==='edit'&&STEPS.some(s=>s[0]===stp.dataset.step)){setStep(stp.dataset.step);return;}
  const cb=e.target.closest('.chips button');
  if(cb&&S.cur){const k=cb.parentElement.dataset.pick,v=cb.dataset.v;S.cur[k]=S.cur[k]===v?'':v;if(k==='form'){render();}else{document.querySelectorAll('.chips[data-pick="'+k+'"] button').forEach(b=>b.classList.toggle('on',S.cur[k]===b.dataset.v));drawCands();}const es=$('#esub');if(es)es.textContent=[S.cur.form,period(S.cur.period)?.label].filter(Boolean).join('・');return;}
  const sb=e.target.closest('.seg button');
@@ -791,14 +856,14 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('a'))return;
  if(await refAct(act,t))return;
  if(await kbAct(act,t))return;
- if(act==='new'){S.cur=carry(newRec(),lastRec());S.step='info';go('edit');}
- else if(act==='savenext'){await save(true);S.cur=carry(newRec(),S.cur);S.step='info';go('edit');toast('保存しました。次の資料を入力できます');}
+ if(act==='new'){if(isDirty()&&!confirm('未保存の変更を破棄して新しい資料を作りますか？'))return;S.cur=carry(newRec(),lastRec());markClean();S.step='info';go('edit');}
+ else if(act==='savenext'){if(!await save(true))return;S.cur=carry(newRec(),S.cur);markClean();S.step='info';go('edit');toast('保存しました。次の資料を入力できます');}
  else if(act==='setfinal'){S.cur.final=t.dataset.id;const f=document.querySelector('[data-k=final]');if(f)f.value=S.cur.final;toast(finalName(S.cur.final)+'を最終判定に入れました');}
- else if(act==='open'){const r=S.list.find(x=>x.id===t.dataset.id);S.cur=JSON.parse(JSON.stringify(r));S.cur.obs=S.cur.obs||{};S.cur.photos=S.cur.photos||[];S.step=S.cur.form?'obs':'info';go('edit');}
- else if(act==='save'){await save();render();}
+ else if(act==='open'){if(isDirty()&&!confirm('未保存の変更を破棄して資料を開きますか？'))return;const r=S.list.find(x=>x.id===t.dataset.id);S.cur=JSON.parse(JSON.stringify(r));S.cur.obs=S.cur.obs||{};S.cur.photos=S.cur.photos||[];markClean();S.step=S.cur.form?'obs':'info';go('edit');}
+ else if(act==='save'){await save();}
  else if(act==='back'){go('list');}
  else if(act==='del'){if(confirm('この資料の記録を削除しますか?')){await dbDel(S.cur.id);S.list=S.list.filter(x=>x.id!==S.cur.id);S.cur=null;go('list');toast('削除しました');}}
- else if(act==='zoom'){$('#ov img').src=S.cur.photos[+t.dataset.i];$('#ov').style.display='flex';}
+ else if(act==='zoom'){$('#ov img').src=safePhoto(S.cur.photos[+t.dataset.i]);$('#ov').style.display='flex';}
  else if(act==='rmph'){S.cur.photos.splice(+t.dataset.i,1);$('#thumbs').innerHTML=thumbs(S.cur);}
  else if(act==='csv'){if(!S.list.length)return toast('記録がありません');dl('須恵器産地判定_観察表_'+stamp()+'.csv',toCSV(),'text/csv');}
  else if(act==='bak'){dl('須恵器産地判定_バックアップ_'+stamp()+'.json',JSON.stringify({app:'sue_sanchi',ver:APP_VER,records:S.list}),'application/json');}
@@ -817,13 +882,12 @@ document.addEventListener('change',async e=>{
  const kc=e.target.dataset.kc;if(kc&&S.cur){S.cur[kc]=e.target.checked;return;}
  if(k&&S.cur){S.cur[k]=e.target.value;if(k==='form'){render();}else if(k==='period'||k==='region')drawCands();return;}
  const f=e.target.files&&e.target.files[0];
- if(e.target.id==='ph'&&S.cur){for(const x of e.target.files){try{S.cur.photos.push(await shrink(x));}catch(err){toast(err.message);}}$('#thumbs').innerHTML=thumbs(S.cur);e.target.value='';}
- else if(e.target.id==='imp'&&f){try{const j=JSON.parse(await readFile(f));if(!Array.isArray(j.records))throw 0;let n=0;
-   for(const r of j.records){if(!r.id)continue;r.obs=r.obs||{};r.photos=r.photos||[];await dbPut(r);n++;}S.list=await dbAll();render();toast(n+'件を読み込みました(同じIDは上書き)');}catch(err){toast('バックアップの形式が違います');}}
- else if(e.target.id==='kbin'&&f){try{const j=JSON.parse(await readFile(f));if(!validKB(j))throw 0;await metaPut('kb',j);KB=j;kbCustom=true;render();toast('基準データ '+j.version+' を読み込みました');}catch(err){toast('基準データの形式が違います');}}
+ if(e.target.id==='ph'&&S.cur){const rec=S.cur;for(const x of e.target.files){try{rec.photos.push(await shrink(x));}catch(err){toast(err.message);}}if(S.cur===rec&&$('#thumbs'))$('#thumbs').innerHTML=thumbs(rec);e.target.value='';}
+ else if(e.target.id==='imp'&&f){try{const j=JSON.parse(await readFile(f));if(j.app!=='sue_sanchi'||!Array.isArray(j.records))throw new Error('バックアップの形式が違います');const records=j.records.map(normalizeRecord);if(new Set(records.map(r=>r.id)).size!==records.length)throw new Error('記録IDが重複しています');if(!confirm(records.length+'件を読み込みます。同じIDの記録は上書きします。よろしいですか？'))return;await importRecords(records);S.list=await dbAll();S.cur=null;markClean();render();toast(records.length+'件を読み込みました');}catch(err){toast('読み込みできませんでした: '+(err.message||'保存領域を確認してください'));}}
+ else if(e.target.id==='kbin'&&f){try{const j=normalizeKB(JSON.parse(await readFile(f)));if(!validKB(j))throw 0;if(!confirm('現在の基準データを読み込んだ内容で置き換えますか？'))return;await metaPut('kb',j);KB=j;kbCustom=true;render();toast('基準データ '+j.version+' を読み込みました');}catch(err){toast('基準データの形式が違います');}}
 });
 
-(async()=>{try{const k=await metaGet('kb');if(validKB(k)){KB=k;kbCustom=true;}S.list=await dbAll();}catch(e){toast('保存領域を開けません。記録は保存されません');}render();})();
+(async()=>{try{const stored=await metaGet('kb'),k=normalizeKB(stored);if(validKB(k)){KB=k;kbCustom=true;}else if(stored)toast('保存済みの基準を検証できないため標準を表示しています。元データは保持しています');S.list=(await dbAll()).map(normalizeRecord);}catch(e){toast('保存領域を開けません。記録は保存されません');}render();})();
 const setHH=()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');setHH();addEventListener('resize',setHH);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
