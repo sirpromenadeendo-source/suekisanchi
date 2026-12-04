@@ -1,5 +1,5 @@
 // 同じアプリのキャッシュだけを管理し、通信失敗・HTTPエラー時は保存済みの版を使う。
-const CACHE = 'sue-sanchi-v7';
+const CACHE = 'sue-sanchi-v8';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sue-sanchi-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

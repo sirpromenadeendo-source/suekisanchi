@@ -163,6 +163,22 @@ summary{cursor:pointer;padding:4px 0}
 #hist h3{margin:10px 0 2px}
 #hist .kc{margin:6px 0}
 @media(min-width:960px){.steps button[data-step=jdg],.njdg{display:none}}
+/* v0.7 */
+.fchips button.dan{color:var(--r);border-color:var(--r)}
+.fchips .sp{flex:1}
+.srch{margin-top:6px;padding:10px 12px;background:var(--nb);border-radius:8px;font-size:14.5px;position:sticky;top:var(--hh,84px);z-index:5}
+.eg{font-size:14.5px;color:var(--navy-d);margin:18px 0 6px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+.ef{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;overflow:hidden}
+.efn{background:var(--nb);font-weight:700;font-size:14.5px;padding:7px 12px}
+.erow{display:flex;gap:12px;align-items:flex-start;padding:9px 12px;border-top:1px solid var(--line);font-size:14.5px}
+.erow small{color:var(--sub);font-size:12.5px}
+.erow.off>div{opacity:.45}
+.erow .yr{font-size:12.5px;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:0 7px;white-space:nowrap}
+.sw{flex:none;font:inherit;font-size:13px;font-weight:700;min-width:58px;min-height:40px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--sub);cursor:pointer}
+.sw.on{background:var(--g);border-color:var(--g);color:#fff}
+.sw.none{display:inline-flex;align-items:center;justify-content:center;border-style:dashed;cursor:default}
+.roff{opacity:.3}
+.trow-off td{color:var(--sub)}
 </style>
 </head>
 <body>
@@ -181,7 +197,7 @@ summary{cursor:pointer;padding:4px 0}
 <div id="toast"></div>
 <script>
 'use strict';
-const APP_VER='0.6.0';
+const APP_VER='0.7.0';
 
 /* ===== 基準データ(標準) =====
    観察項目・選択肢・ルールには固定IDがある。IDは変えない。表示名だけを直すときは label / name を変える。
@@ -453,6 +469,7 @@ function evaluate(rec){
  const noP=!useP&&rec.period?'時期を判定に使わない設定のため参考':'時期未入力のため参考';
  KB.kilns.forEach(k=>out[k.id]={kiln:k,hits:[]});
  for(const r of KB.rules){
+  if(r.off)continue;
   let val,fname,g;
   if(r.f==='_form'){val=rec.form||undefined;fname='器種';g='器種';}
   else{const f=feat(r.f);if(!f||!applies(f,rec))continue;const o=obsOf(rec,f);val=o&&o.s==='v'?o.v:undefined;fname=f.name;g=major(f.group);}
@@ -484,13 +501,13 @@ function nextLooks(rec,res){
  for(const f of KB.features){
   if(!applies(f,rec)||obsOf(rec,f))continue;
   const ks=new Set();
-  KB.rules.filter(r=>r.f===f.id).forEach(r=>r.k.forEach(k=>{if(!live.size||live.has(k))ks.add(k);}));
+  KB.rules.filter(r=>r.f===f.id&&!r.off).forEach(r=>r.k.forEach(k=>{if(!live.size||live.has(k))ks.add(k);}));
   if(ks.size)out.push({f,kilns:[...ks].map(k=>kiln(k)?.name).filter(Boolean)});
  }
  return out;
 }
 /* その産地の基準が何件・何項目あるか */
-function ruleStat(kid){const rs=KB.rules.filter(r=>r.k.includes(kid));return{n:rs.length,f:new Set(rs.map(r=>r.f)).size};}
+function ruleStat(kid){const rs=KB.rules.filter(r=>r.k.includes(kid)&&!r.off);return{n:rs.length,f:new Set(rs.map(r=>r.f)).size};}
 /* 評価の入力の写し。項目名と選択肢名も写すので、基準が手元になくても読める */
 function evalInput(rec){
  const obs={};
@@ -667,29 +684,84 @@ const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 function kbMut(){
  if(KB===KB_DEFAULT)KB=clone(KB);
  KB.base=KB.base||KB.version;
- KB.rules=KB.rules.flatMap(r=>r.k.length>1?r.k.map((k,i)=>({...r,id:i?newId('r'):r.id,k:[k],src:[...(r.src||[])]})):[r]);
+ KB.rules=KB.rules.flatMap(r=>r.k.length>1?r.k.map(k=>({...r,id:splitId(r,k),k:[k],src:[...(r.src||[])]})):[r]);
 }
-async function kbCommit(msg){KB.version=KB.base+'+編集'+stamp();setKB(KB,true);await metaPut('kb',KB);D=null;drawDlg();render();toast(msg||'基準データを更新しました');}
+async function kbCommit(msg){
+ /* 編集の結果が標準と同じ内容に戻ったら、標準として扱う */
+ if(kbIdOf(KB)===kbIdOf(KB_DEFAULT)){await metaDel('kb');setKB(KB_DEFAULT,false);}
+ else{KB.version=KB.base+'+編集'+stamp();setKB(KB,true);await metaPut('kb',KB);}
+ D=null;drawDlg();render();toast(msg||'基準データを更新しました');}
 
 function vKB(){
  const ks=KB.kilns;
  const head=`<tr><th class="st">観察項目・所見</th>${ks.map(k=>`<th class="kh" data-act="kbkiln" data-id="${k.id}">${esc(k.name)}<small>${esc(k.prov||'')}・${esc(k.status||'')}</small></th>`).join('')}</tr>`;
  const body=allFeats().map(f=>`<tr class="fr"><td class="st" colspan="${ks.length+1}" ${f.fixed?'':`data-act="kbfeat" data-id="${f.id}"`}><b>${esc(f.name)}</b>${f.forms&&f.forms.length?` <small class="note">${esc(f.forms.join('・'))}のみ</small>`:''}${f.fixed?'':'<span class="ed">編集</span>'}</td></tr>`
-  +f.opts.filter(o=>!o.x).map(o=>`<tr><td class="st">${esc(o.label)}</td>${ks.map(k=>`<td class="mc" data-act="kbcell" data-f="${f.id}" data-v="${esc(o.id)}" data-k="${k.id}">${cellRules(f.id,o.id,k.id).map(r=>`<span class="s-${r.w}">${SYM[r.w]}${r.from!=null?'<sup>年</sup>':''}</span>`).join('')}</td>`).join('')}</tr>`).join('')).join('');
- return `<div class="card"><h2>判定基準の一覧</h2>
- <div class="note">縦が所見、横が産地です。マスを押すと、その所見でその産地をどう評価するかを変えられます。産地名や観察項目名を押すと、名前・選択肢・操業年を変えられます。基準を変えても、保存済みの評価は当時のまま残ります。</div>
- <div class="legend"><span class="s-key">◎ 強い支持</span><span class="s-sup">○ 支持</span><span class="s-weak">△ 弱い矛盾</span><span class="s-con">× 矛盾</span><span>空欄 評価に使わない</span><span><sup>年</sup> 年代条件つき</span></div>
- <div class="tw"><table class="mx">${head}${body}</table></div>
- <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbkiln" data-id="">+ 産地を追加</button><button class="btn sub" data-act="kbfeat" data-id="">+ 観察項目を追加</button>${kbCustom?'<span class="sp"></span><button class="btn dan" data-act="kbreset">標準に戻す</button>':''}</div></div>
- <div class="card"><h2>産地</h2><div class="note">操業年は、資料の推定時期が外れたときに「矛盾」を出すために使います。行を押すと編集できます。</div><div class="tw"><table class="pick"><tr><th>国</th><th>窯跡群</th><th>操業時期(表示用)</th><th>操業年(判定用)</th><th>基準の整備</th><th>ルール数</th></tr>
+  +f.opts.filter(o=>!o.x).map(o=>`<tr><td class="st">${esc(o.label)}</td>${ks.map(k=>`<td class="mc" data-act="kbcell" data-f="${f.id}" data-v="${esc(o.id)}" data-k="${k.id}">${cellRules(f.id,o.id,k.id).map(r=>`<span class="s-${r.w}${r.off?' roff':''}">${SYM[r.w]}${r.from!=null?'<sup>年</sup>':''}</span>`).join('')}</td>`).join('')}</tr>`).join('')).join('');
+ const view=KBVIEWS.some(v=>v[0]===S.kbView)?S.kbView:'bysrc';
+ const nav=`<div class="fchips">${KBVIEWS.map(v=>`<button data-act="kbview" data-v="${v[0]}" class="${view===v[0]?'on':''}">${v[1]}</button>`).join('')}${kbCustom?'<span class="sp"></span><button data-act="kbreset" class="dan">標準に戻す</button>':''}</div>`;
+ if(view==='bysrc')return nav+vKBsrc();
+ if(view==='kilns')return nav+` <div class="card"><h2>産地</h2><div class="note">操業年は、資料の推定時期が外れたときに「矛盾」を出すために使います。行を押すと編集できます。</div><div class="tw"><table class="pick"><tr><th>国</th><th>窯跡群</th><th>操業時期(表示用)</th><th>操業年(判定用)</th><th>基準の整備</th><th>ルール数</th></tr>
  ${ks.map(k=>`<tr data-act="kbkiln" data-id="${k.id}"><td>${esc(k.prov)}</td><td><b>${esc(k.name)}</b></td><td>${esc(k.period)}</td><td>${k.from!=null?k.from+'〜'+k.to+'年':'なし'}</td><td>${esc(k.status)}</td><td>${KB.rules.filter(r=>r.k.includes(k.id)).length}</td></tr>`).join('')}</table></div></div>
  <div class="card"><h2>出典</h2><div class="note">行を押すと編集できます。</div><div class="tw"><table class="pick">${KB.sources.map(s=>`<tr data-act="kbsrc" data-no="${s.no}"><td>[${s.no}]</td><td>${esc(s.t)}${safeURL(s.u)?` <a href="${esc(safeURL(s.u))}" target="_blank" rel="noopener">開く</a>`:''}</td></tr>`).join('')}</table></div>
- <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbsrc" data-no="">+ 出典を追加</button></div></div>
- ${vKBref()}
+ <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbsrc" data-no="">+ 出典を追加</button></div></div>`;
+ if(view==='ref')return nav+vKBref();
+ return nav+`<div class="card"><h2>判定基準の一覧</h2>
+ <div class="note">縦が所見、横が産地です。マスを押すと、その所見でその産地をどう評価するかを変えられます。産地名や観察項目名を押すと、名前・選択肢・操業年を変えられます。基準を変えても、保存済みの評価は当時のまま残ります。</div>
+ <div class="legend"><span class="s-key">◎ 強い支持</span><span class="s-sup">○ 支持</span><span class="s-weak">△ 弱い矛盾</span><span class="s-con">× 矛盾</span><span>空欄 評価に使わない</span><span><sup>年</sup> 年代条件つき</span><span class="roff">薄い記号 オフにした要素</span></div>
+ <div class="tw"><table class="mx">${head}${body}</table></div>
+ <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbkiln" data-id="">+ 産地を追加</button><button class="btn sub" data-act="kbfeat" data-id="">+ 観察項目を追加</button></div></div>
  <div class="card"><details><summary><b>判定ルールを文章で見る(${KB.rules.reduce((n,r)=>n+r.k.length,0)}件)</b></summary><div class="tw"><table class="pick"><tr><th>観察項目</th><th>所見</th><th>産地</th><th>評価</th><th>年代条件</th><th>根拠</th></tr>
- ${KB.rules.flatMap(r=>r.k.map(k=>`<tr data-act="kbcell" data-f="${r.f}" data-v="${esc(r.v)}" data-k="${k}"><td>${esc(allFeats().find(f=>f.id===r.f)?.name)}</td><td>${esc(optLabel(r.f,r.v))}</td><td>${esc(kiln(k)?.name)}</td><td class="s-${r.w}">${SYM[r.w]} ${WL[r.w]}</td><td>${r.from!=null?r.from+'〜'+r.to+'年':''}</td><td>${esc(r.note)} ${srcTag(r.src)}</td></tr>`)).join('')}</table></div></details></div>`;
+ ${KB.rules.flatMap(r=>r.k.map(k=>`<tr data-act="kbcell" data-f="${r.f}" data-v="${esc(r.v)}" data-k="${k}"><td>${esc(allFeats().find(f=>f.id===r.f)?.name)}</td><td>${esc(optLabel(r.f,r.v))}</td><td>${esc(kiln(k)?.name)}</td><td class="s-${r.w}">${SYM[r.w]} ${WL[r.w]}</td><td>${r.from!=null?r.from+'〜'+r.to+'年':''}</td><td>${r.off?'<span class="tag c-none">オフ</span> ':''}${esc(r.note)} ${srcTag(r.src)}</td></tr>`)).join('')}</table></div></details></div>`;
 }
 
+/* ===== 文献ごとの抽出要素(オン・オフ) ===== */
+const KBVIEWS=[['bysrc','文献ごと'],['matrix','一覧表'],['kilns','産地・出典'],['ref','流通域・段階']];
+/* 複数の産地にまたがるルールを分けたあとのID。kbMut と同じ決め方 */
+const splitId=(r,k)=>k===r.k[0]?r.id:r.id+'-'+k;
+const srcCount=n=>{const rs=KB.rules.filter(r=>(r.src||[]).includes(n)),ds=[...(KB.dist||[]),...(KB.phases||[])].filter(d=>(d.src||[]).includes(n));
+ const all=rs.reduce((a,r)=>a+r.k.length,0)+ds.length,on=rs.filter(r=>!r.off).reduce((a,r)=>a+r.k.length,0)+ds.filter(d=>!d.off).length;return{all,on};};
+const sw=(on,attrs)=>`<button class="sw ${on?'on':''}" ${attrs} aria-pressed="${on}">${on?'オン':'オフ'}</button>`;
+const others=(src,n)=>{const o=(src||[]).filter(x=>x!==n);return o.length?` <small class="note">ほかの出典 ${srcTag(o)}</small>`:'';};
+function vKBsrc(){
+ const ss=KB.sources.slice().sort((a,b)=>srcCount(b.no).all-srcCount(a.no).all);
+ if(!ss.length)return '<div class="card"><div class="note">出典がありません。</div></div>';
+ if(!ss.some(s=>s.no===S.kbSrc))S.kbSrc=ss[0].no;
+ const n=S.kbSrc,s=KB.sources.find(x=>x.no===n),c=srcCount(n);
+ const feats=allFeats();
+ const groups=[...new Set(feats.map(f=>f.fixed?'ⅲ 器種':f.group))];
+ const rows=f=>KB.rules.flatMap(r=>r.f===f.id&&(r.src||[]).includes(n)?r.k.map(k=>({r,k})):[])
+  .sort((a,b)=>f.opts.findIndex(o=>o.id===a.r.v)-f.opts.findIndex(o=>o.id===b.r.v));
+ const body=groups.map(g=>{
+  const fs=feats.filter(f=>(f.fixed?'ⅲ 器種':f.group)===g&&rows(f).length);if(!fs.length)return '';
+  return `<h3 class="eg">${esc(g)}</h3>`+fs.map(f=>`<div class="ef"><div class="efn">${esc(f.name)}</div>${rows(f).map(({r,k})=>`<div class="erow ${r.off?'off':''}">${sw(!r.off,`data-act="ruletoggle" data-id="${esc(r.id)}" data-k="${esc(k)}"`)}
+   <div><b>${esc(optLabel(r.f,r.v))}</b> → ${esc(kiln(k)?.name)} <span class="s-${r.w}">${SYM[r.w]} ${WL[r.w]}</span>${r.from!=null?` <span class="yr">${r.from}〜${r.to}年</span>`:''}<br><small>${esc(r.note)}</small>${others(r.src,n)}</div></div>`).join('')}</div>`).join('');}).join('');
+ const refs=(key,title,line)=>{const xs=(KB[key]||[]).map((d,i)=>({d,i})).filter(x=>(x.d.src||[]).includes(n));return xs.length?`<h3 class="eg">${title}(参考表示用)</h3><div class="ef">${xs.map(({d,i})=>`<div class="erow ${d.off?'off':''}">${sw(!d.off,`data-act="reftoggle" data-key="${key}" data-i="${i}"`)}<div>${line(d)}<br><small>${esc(d.note)}</small>${others(d.src,n)}</div></div>`).join('')}</div>`:'';};
+ const kl=KB.kilns.filter(k=>(k.src||[]).includes(n));
+ return `<div class="card"><h2>文献ごとの抽出要素</h2>
+ <div class="note">文献から取り出した要素を、観察項目ごとに確認できます。オフにした要素は評価に使いません。切り替えると基準の版が変わりますが、保存済みの評価は当時のまま残ります。</div>
+ <div class="fchips" style="margin-top:10px">${ss.map(x=>{const y=srcCount(x.no);return `<button data-act="kbsrcpick" data-no="${x.no}" class="${x.no===n?'on':''}">[${x.no}] ${esc(x.t.replace(/^[「『]/,'').slice(0,12))}… ${y.on}/${y.all}</button>`;}).join('')}</div>
+ <div class="srch"><b>[${s.no}] ${esc(s.t)}</b>${safeURL(s.u)?` <a href="${esc(safeURL(s.u))}" target="_blank" rel="noopener">開く</a>`:''}
+  <div class="row" style="margin-top:8px"><span class="tag c-cand">オン ${c.on} / 全 ${c.all}件</span><span class="sp"></span><button class="btn sub sm" data-act="srcall" data-on="1">すべてオン</button><button class="btn sub sm" data-act="srcall" data-on="0">すべてオフ</button></div></div>
+ ${c.all?'':'<div class="info" style="margin-top:10px">この文献から取り出した要素はありません。</div>'}
+ ${body}
+ ${refs('dist','時期別の流通域',d=>`<b>${esc(kiln(d.k)?.name)}</b> ${yrs(d)} ${DL[d.level]}${d.regions.length?':'+esc(d.regions.map(regName).join('、')):''}`)}
+ ${refs('phases','窯ごとの段階',d=>`<b>${esc(kiln(d.k)?.name)}</b> ${esc(d.name)} ${yrs(d)}`)}
+ ${kl.length?`<h3 class="eg">産地の操業時期</h3><div class="ef">${kl.map(k=>`<div class="erow"><span class="sw none">常時</span><div><b>${esc(k.name)}</b> ${k.from!=null?k.from+'〜'+k.to+'年':'操業年なし'}<br><small>${esc(k.period)}。操業年は「産地・出典」で変えられます。</small>${others(k.src,n)}</div></div>`).join('')}</div>`:''}
+ </div>`;
+}
+async function srcAct(act,t){
+ if(act==='kbview'){S.kbView=t.dataset.v;render();window.scrollTo(0,0);return true;}
+ if(act==='kbsrcpick'){S.kbSrc=+t.dataset.no;render();return true;}
+ const y=window.scrollY;
+ if(act==='ruletoggle'){const src=KB.rules.find(r=>r.id===t.dataset.id&&r.k.includes(t.dataset.k));if(!src)return true;const id=splitId(src,t.dataset.k);
+  kbMut();const r=KB.rules.find(x=>x.id===id);if(!r)return true;if(r.off)delete r.off;else r.off=true;await kbCommit(r.off?'オフにしました':'オンにしました');window.scrollTo(0,y);return true;}
+ if(act==='reftoggle'){kbMut();const d=(KB[t.dataset.key]||[])[+t.dataset.i];if(!d)return true;if(d.off)delete d.off;else d.off=true;await kbCommit(d.off?'オフにしました':'オンにしました');window.scrollTo(0,y);return true;}
+ if(act==='srcall'){const on=t.dataset.on==='1',n=S.kbSrc,c=srcCount(n);if(!c.all)return true;
+  if(!confirm(`出典[${n}]から取り出した${c.all}件を、すべて${on?'オン':'オフ'}にしますか?`))return true;
+  kbMut();for(const x of [...KB.rules,...(KB.dist||[]),...(KB.phases||[])])if((x.src||[]).includes(n)){if(on)delete x.off;else x.off=true;}
+  await kbCommit(on?'すべてオンにしました':'すべてオフにしました');window.scrollTo(0,y);return true;}
+ return false;
+}
 const dIn=(k,l,v,x='')=>`<label class="f">${l}<input data-dk="${k}" value="${esc(v??'')}" ${x}></label>`;
 function drawDlg(){
  const el=$('#dlg');if(!D){el.style.display='none';el.innerHTML='';return;}
@@ -708,7 +780,7 @@ function dCell(){
   <label class="f">年代(西暦・まで)<input data-dk="to" data-di="${i}" inputmode="numeric" placeholder="例 900" value="${esc(r.to)}"></label>
   <label class="f">出典番号<input data-dk="src" data-di="${i}" placeholder="例 1,2" value="${esc(r.src)}"></label></div>
   <label class="f">根拠(該当ページ・図表も書けます)<textarea data-dk="note" data-di="${i}" rows="2">${esc(r.note)}</textarea></label>
-  <button class="btn dan" data-act="drowdel" data-i="${i}">この評価を外す</button></div>`).join('')}
+  ${r.off?'<div class="note" style="margin-bottom:8px">この評価はオフになっています(「文献ごと」の画面で切り替え)。</div>':''}<button class="btn dan" data-act="drowdel" data-i="${i}">この評価を外す</button></div>`).join('')}
  <button class="btn sub" data-act="drowadd" style="margin-top:8px">+ 評価を追加</button>`;
 }
 function dKiln(){
@@ -734,7 +806,7 @@ const yr=v=>{v=String(v??'').trim();return v===''?null:(/^\d{3,4}$/.test(v)?+v:N
 function yrPair(a,b){const f=yr(a),t=yr(b);if(f===null&&t===null)return{};if(f===null||t===null||isNaN(f)||isNaN(t)||f>=t)return null;return{from:f,to:t};}
 async function kbAct(act,t){
  if(act==='kbcell'){const f=t.dataset.f,v=t.dataset.v,k=t.dataset.k;
-  D={type:'cell',f,v,k,rows:cellRules(f,v,k).map(r=>({id:r.id,w:r.w,from:r.from??'',to:r.to??'',note:r.note||'',src:(r.src||[]).join(',')}))};drawDlg();return true;}
+  D={type:'cell',f,v,k,rows:cellRules(f,v,k).map(r=>({id:r.id,off:!!r.off,w:r.w,from:r.from??'',to:r.to??'',note:r.note||'',src:(r.src||[]).join(',')}))};drawDlg();return true;}
  if(act==='kbkiln'){const k=kiln(t.dataset.id);
   D=k?{type:'kiln',id:k.id,name:k.name,prov:k.prov||'',status:k.status||'未整備',period:k.period||'',from:k.from??'',to:k.to??'',canDel:true}:{type:'kiln',isNew:true,name:'',prov:'',status:'未整備',period:'',from:'',to:''};drawDlg();return true;}
  if(act==='kbfeat'){const f=feat(t.dataset.id);
@@ -750,7 +822,7 @@ async function kbAct(act,t){
   if(D.type==='cell'){
    const out=[];
    for(const r of D.rows){const p=yrPair(r.from,r.to);if(!p){toast('年代は「から」「まで」の両方を西暦で入れるか、両方空欄にしてください');return true;}
-    out.push({id:r.id||newId('r'),f:D.f,v:D.v,k:[D.k],w:r.w,note:String(r.note||'').trim(),src:String(r.src||'').split(/[^0-9]+/).filter(Boolean).map(Number),...p});}
+    out.push({id:r.id||newId('r'),...(r.off?{off:true}:{}),f:D.f,v:D.v,k:[D.k],w:r.w,note:String(r.note||'').trim(),src:String(r.src||'').split(/[^0-9]+/).filter(Boolean).map(Number),...p});}
    if(out.some(r=>!r.src.length||r.src.some(n=>!KB.sources.some(s=>s.no===n)))){toast('登録済みの出典番号を1つ以上指定してください');return true;}
    kbMut();KB.rules=KB.rules.filter(r=>!(r.f===D.f&&r.v===D.v&&r.k[0]===D.k)).concat(out);await kbCommit();
   }else if(D.type==='kiln'){
@@ -790,7 +862,7 @@ const regs=()=>KB.regions||[];
 const regName=id=>regs().find(x=>x.id===id)?.name||id;
 const yrs=o=>o.from+'〜'+o.to+'年';
 function distEval(kid,rec){
- const all=(KB.dist||[]).filter(d=>d.k===kid);
+ const all=(KB.dist||[]).filter(d=>d.k===kid&&!d.off);
  if(!all.length)return{s:'nodata',es:[]};
  const p=period(rec.period), es=p?all.filter(d=>overlap(p.from,p.to,d.from,d.to)):all;
  if(!es.length)return{s:'noperiod',es:[]};
@@ -806,7 +878,7 @@ function distEval(kid,rec){
 const DS={main:'主要流通域内',seen:'流通が確認されている地域',out:'主要流通域の外(搬入の可能性は残る)',noperiod:'この時期の流通域データなし',nodata:'流通域データなし',noregion:'出土地域が未入力',end:'主要流通域の解体期',unseen:'この地域での流通は手元のデータでは未確認'};
 function refBlock(k,rec){
  const p=period(rec.period);
- const ph=(KB.phases||[]).filter(x=>x.k===k.id&&(!p||overlap(p.from,p.to,x.from,x.to)));
+ const ph=(KB.phases||[]).filter(x=>x.k===k.id&&!x.off&&(!p||overlap(p.from,p.to,x.from,x.to)));
  const d=distEval(k.id,rec);
  const lines=[];
  if(p&&ph.length)lines.push('<b>段階</b> '+ph.map(x=>esc(x.name)+(x.note?'('+esc(x.note)+')':'')+' '+srcTag(x.src)).join('、'));
@@ -818,17 +890,17 @@ function refBlock(k,rec){
 function distSummary(kid,rec){return kiln(kid)?DS[distEval(kid,rec).s]:'';}
 /* この時期・地域を主要流通域とする産地 */
 function mainHere(rec){const p=period(rec.period);if(!p||!rec.region)return[];
- return KB.kilns.filter(k=>(KB.dist||[]).some(d=>d.k===k.id&&d.level==='main'&&d.regions.includes(rec.region)&&overlap(p.from,p.to,d.from,d.to)));}
+ return KB.kilns.filter(k=>(KB.dist||[]).some(d=>d.k===k.id&&!d.off&&d.level==='main'&&d.regions.includes(rec.region)&&overlap(p.from,p.to,d.from,d.to)));}
 
 function vKBref(){
  const kn=id=>esc(kiln(id)?.name||id);
  return `<div class="card"><h2>時期別の流通域(参考表示用)</h2><div class="note">候補の下に参考として表示します。有力・候補の判定には使いません。行を押すと編集できます。</div>
  <div class="tw"><table class="pick"><tr><th>産地</th><th>年代</th><th>区分</th><th>地域</th><th>内容</th></tr>
- ${(KB.dist||[]).map((d,i)=>`<tr data-act="kbdist" data-i="${i}"><td><b>${kn(d.k)}</b></td><td style="white-space:nowrap">${yrs(d)}</td><td>${DL[d.level]}</td><td>${esc(d.regions.map(regName).join('、'))}</td><td>${esc(d.note)} ${srcTag(d.src)}</td></tr>`).join('')}</table></div>
+ ${(KB.dist||[]).map((d,i)=>`<tr data-act="kbdist" data-i="${i}" class="${d.off?'trow-off':''}"><td><b>${kn(d.k)}</b>${d.off?' <span class="tag c-none">オフ</span>':''}</td><td style="white-space:nowrap">${yrs(d)}</td><td>${DL[d.level]}</td><td>${esc(d.regions.map(regName).join('、'))}</td><td>${esc(d.note)} ${srcTag(d.src)}</td></tr>`).join('')}</table></div>
  <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbdist" data-i="">+ 流通域を追加</button></div></div>
  <div class="card"><h2>窯ごとの段階(参考表示用)</h2><div class="note">推定時期に当たる段階を候補の下に表示します。行を押すと編集できます。</div>
  <div class="tw"><table class="pick"><tr><th>産地</th><th>段階</th><th>年代</th><th>内容</th></tr>
- ${(KB.phases||[]).map((d,i)=>`<tr data-act="kbphase" data-i="${i}"><td><b>${kn(d.k)}</b></td><td>${esc(d.name)}</td><td style="white-space:nowrap">${yrs(d)}</td><td>${esc(d.note)} ${srcTag(d.src)}</td></tr>`).join('')}</table></div>
+ ${(KB.phases||[]).map((d,i)=>`<tr data-act="kbphase" data-i="${i}" class="${d.off?'trow-off':''}"><td><b>${kn(d.k)}</b>${d.off?' <span class="tag c-none">オフ</span>':''}</td><td>${esc(d.name)}</td><td style="white-space:nowrap">${yrs(d)}</td><td>${esc(d.note)} ${srcTag(d.src)}</td></tr>`).join('')}</table></div>
  <div class="row" style="margin-top:12px"><button class="btn sub" data-act="kbphase" data-i="">+ 段階を追加</button></div></div>`;
 }
 const kSel=v=>`<label class="f">産地<select data-dk="k">${KB.kilns.map(k=>`<option value="${k.id}" ${v===k.id?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label>`;
@@ -859,6 +931,7 @@ async function refAct(act,t){
   if(D.type==='phase'&&!String(D.name).trim()){toast('段階名を入れてください');return true;}
   kbMut();KB[key]=KB[key]||[];
   const o=D.type==='dist'?{k:D.k,...p,level:D.level,regions:[...D.regions],note:String(D.note).trim(),src:srcNums(D.src)}:{k:D.k,name:D.name.trim(),...p,note:String(D.note).trim(),src:srcNums(D.src)};
+  if(D.i>=0&&KB[key][D.i]&&KB[key][D.i].off)o.off=true;
   if(D.i>=0)KB[key][D.i]=o;else KB[key].push(o);await kbCommit();return true;}
  if(act==='ddel'){if(!confirm('この行を削除しますか?'))return true;kbMut();KB[key].splice(D.i,1);await kbCommit('削除しました');return true;}
  return false;
@@ -938,9 +1011,10 @@ function validKB(k){
   const sources=(x,required=false)=>Array.isArray(x.src)&&(!required||x.src.length>0)&&x.src.every(n=>ss.has(n));
   if(!k.kilns.every(x=>sources(x)))return false;
   const hasOpt=x=>x.f==='_form'?FORMS.includes(x.v):!!k.features.find(f=>f.id===x.f)?.opts.some(o=>o.id===x.v&&!o.x);
-  if(!k.rules.every(x=>plain(x)&&(x.id===undefined||safeId(x.id))&&Object.hasOwn(WL,x.w)&&years(x)&&strings(x,['note'])&&sources(x,true)&&Array.isArray(x.k)&&x.k.length>0&&x.k.every(v=>ks.has(v))&&hasOpt(x)))return false;
-  if(!k.dist.every(x=>plain(x)&&ks.has(x.k)&&years(x)&&x.from!=null&&['main','seen','end'].includes(x.level)&&Array.isArray(x.regions)&&x.regions.every(v=>rs.has(v))&&sources(x)&&strings(x,['note'])))return false;
-  return k.phases.every(x=>plain(x)&&ks.has(x.k)&&textValue(x.name)&&years(x)&&x.from!=null&&sources(x)&&strings(x,['note']));
+  const flag=x=>x.off===undefined||x.off===true;
+  if(!k.rules.every(x=>plain(x)&&flag(x)&&(x.id===undefined||safeId(x.id))&&Object.hasOwn(WL,x.w)&&years(x)&&strings(x,['note'])&&sources(x,true)&&Array.isArray(x.k)&&x.k.length>0&&x.k.every(v=>ks.has(v))&&hasOpt(x)))return false;
+  if(!k.dist.every(x=>plain(x)&&flag(x)&&ks.has(x.k)&&years(x)&&x.from!=null&&['main','seen','end'].includes(x.level)&&Array.isArray(x.regions)&&x.regions.every(v=>rs.has(v))&&sources(x)&&strings(x,['note'])))return false;
+  return k.phases.every(x=>plain(x)&&flag(x)&&ks.has(x.k)&&textValue(x.name)&&years(x)&&x.from!=null&&sources(x)&&strings(x,['note']));
  }catch(e){return false;}
 }
 const REC_TEXT=['site','region','gun','area','feature','no','form','part','period','pbasis','d1','d2','h','color','final','conf','by','memo','created','updated','kbVersion'];
@@ -1028,6 +1102,7 @@ document.addEventListener('click',async e=>{
   drawCands();draftSoon();return;}
  const t=e.target.closest('[data-act]');if(!t)return;const act=t.dataset.act;
  if(e.target.closest('a'))return;
+ if(await srcAct(act,t))return;
  if(await refAct(act,t))return;
  if(await kbAct(act,t))return;
  if(act==='new'){if(isDirty()&&!confirm('入力途中の内容を破棄して、新しい資料を作りますか？'))return;draftClear();S.cur=carry(newRec(),lastRec());markClean();S.step='info';go('edit');}
